@@ -27,7 +27,7 @@ At low Reynolds numbers step 1 can fall back to laminar flow from weak disturban
 | Heated CO2 at 8 MPa, no gravity | DNS of Bae et al. (2005), Nguyen et al. (2022), Nemati (2016) | RMS 2.9, 1.7 and 4.7 K; the first two within 10% of the rise; hotter than both at 29 D, where the references end (5.8 and 3.8 K) |
 | Heated CO2 at 8 MPa, upward flow | the same two | **does not agree**: peak 6 to 7 K too hot and 3 to 4 D too far downstream, RMS 6.5 and 4.5 K, cause unknown. Nemati (2016): RMS 3.2 K, peak 5 K lower and 2 D further downstream. The three references differ among themselves by RMS 2.9 to 4.8 K |
 
-The heated turbulent wall temperature depends on the scheme for the advected enthalpy (`adv`) by several kelvin on the grids used so far (1024 x 64 x 128 cells and 1.6 times coarser). The gap narrows slowly with refinement. Heated turbulent wall temperatures are therefore not validated.
+The heated turbulent wall temperature depends on the scheme for the advected enthalpy (`adv`) on the grids used so far (1024 x 64 x 128 cells and 1.6 times coarser): `central` gives a wall up to 11 K colder than `koren`, with fluid colder than the inlet; `mp5` stays within 1.5 K of `koren` on the finer of the two grids. Heated turbulent wall temperatures are not validated.
 
 ## Equations
 

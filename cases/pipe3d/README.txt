@@ -4,7 +4,11 @@ unheated_{fine,base}_history.csv    wall shear stress of the same runs (tau_gen,
 heated_{A,B}_base.csv               heated pipe of 40 diameters, 1024 x 64 x 128 cells, with (A) and without (B) gravity: wall temperature [K] and bulk enthalpy rise [1e5 J/kg]
                                     of four copies started from different turbulence, t = 270 to 350
 heated_{A,B}_base_central.csv       the same continued with central differences for the enthalpy (adv=central clipmax=10), t = 370 to 450; two copies of A, four of B
-heated_{A,B}_coarse{,_central}.csv  both schemes on 640 x 40 x 80 cells (ngen=80, dt=8e-3 cfl=1.2), started from the fields at t = 350, averaged over t = 390 to 470, two copies each
+heated_{A,B}_base_mp5.csv           the fifth-order scheme MP5 for the enthalpy (adv=mp5 clipmax=1), from the same fields, t = 380 to 450; two copies of A; four of B
+heated_B_base_central_maxima.csv    highest wall temperature [K] anywhere on the wall in the four central runs of B, averaged over 10 time units from t_start; the averages start at t = 370
+heated_{A,B}_coarse{,_central,_mp5}.csv  the three schemes on 640 x 40 x 80 cells (ngen=80, dt=8e-3 cfl=1.2), started from the fields at t = 350, averaged over t = 390 to 470, two copies each
+heated_{A,B}_coarse_small_dt.csv    limited scheme on the coarser grid with dt=2.5e-3 instead of 8e-3, t = 390 to 470 (A: one copy, to 465; B: two copies)
+constant_properties_{koren,mp5,central}.csv  properties constant at those of 8 MPa and 301.15 K, no gravity, re=2681.2 qw=30870, 640 x 64 x 128 cells over 25 diameters, t = 550 to 630, two copies each
 heated_{A,B}_8MPa.csv               the cases of Bae et al. (2005) at 8 MPa: upward flow, radius=1e-3 qw=30870 g=-9.81 (A, two copies); no gravity, radius=5e-4 qw=61740 g=0 (B, four copies);
                                     re=2681.2 table=cases/sco2/independent/co2_8MPa_480K.csv, otherwise as the heated runs below, t = 390 to 470. References: cases/sco2/independent/bae2005_dns_{A,B}.csv
 Options of the runs (pipeflow dns ...):
