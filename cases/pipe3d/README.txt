@@ -5,6 +5,8 @@ heated_{A,B}_base.csv               heated pipe of 40 diameters, 1024 x 64 x 128
                                     of four copies started from different turbulence, t = 270 to 350
 heated_{A,B}_base_central.csv       the same continued with central differences for the enthalpy (adv=central clipmax=10), t = 370 to 450; two copies of A, four of B
 heated_{A,B}_coarse{,_central}.csv  both schemes on 640 x 40 x 80 cells (ngen=80, dt=8e-3 cfl=1.2), started from the fields at t = 350, averaged over t = 390 to 470, two copies each
+heated_{A,B}_8MPa.csv               the cases of Bae et al. (2005) at 8 MPa: upward flow, radius=1e-3 qw=30870 g=-9.81 (A, two copies); no gravity, radius=5e-4 qw=61740 g=0 (B, four copies);
+                                    re=2681.2 table=cases/sco2/independent/co2_8MPa_480K.csv, otherwise as the heated runs below, t = 390 to 470. References: cases/sco2/independent/bae2005_dns_{A,B}.csv
 Options of the runs (pipeflow dns ...):
   unheated, finer grid   nx=0 ngen=576 lgen=30 nr=96 nt=192 b=2.0 re=2617 dt=2.5e-3 t_end=450 stat_from=380 stat_every=20 restart=...
   unheated, base grid    nx=0 ngen=384 lgen=30 nr=64 nt=128 b=2.0 re=2617 dt=4e-3 t_end=440 stat_from=320 stat_every=20 restart=...

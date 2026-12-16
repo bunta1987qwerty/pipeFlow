@@ -55,4 +55,18 @@ for a, c, g, t in zip(ax, "AB", ("Up", "No"), ("(a) upward flow", "(b) no gravit
     if c == "B": assert all((np.maximum.accumulate(v[q]) - v[q]).max() < 1 for v in m.values()), "text: no peak without gravity"
     if c == "B": assert all((x[z5] > 0).all() for x in d) and ((m["base"] - m["base_central"])[z5] < (m["coarse"] - m["coarse_central"])[z5]).all(), "text: both schemes hotter and closer on the finer of the two grids"
 ax[0].set_ylabel("wall temperature [°C]"); h, l = ax[0].get_legend_handles_labels(); fig.legend(h, l, loc="lower center", ncol=5, bbox_to_anchor=(.5, -.07), columnspacing=1.2); fig.tight_layout(); fig.savefig(OUT / "figures/direct_schemes.pdf"); plt.close(fig)
+# second reference: the cases of Bae et al. at 8 MPa
+fig, ax = plt.subplots(1, 2, figsize=(6.6, 2.8), sharey=True)
+for a, c, g, t in zip(ax, "AB", ("Up", "No"), ("(a) upward flow", "(b) no gravity")):
+    T = wall(f"{c}_8MPa"); m = T.mean(0); r = load(root / f"cases/sco2/independent/bae2005_dns_{c}.csv"); z = r["z_over_d"]; i = np.argmax(np.where((zz >= 1) & (zz <= 29), m, 0))
+    a.fill_between(zz, T.min(0), T.max(0), color="#0b3c86", alpha=.2, lw=0); a.plot(zz, m, color="#0b3c86", lw=1.5, label="present")
+    for k, tag, mk, fc, lab in (("bae", "Bae", "s", "white", "Bae et al."), ("nekrs", "Nek", "^", "#9a9a9a", "Nguyen et al."), ("nemati", "Nem", "D", "#f0b429", "Nemati")):
+        w = r[f"T_wall_{k}_c"]; e = np.interp(z, zz, m) - w; a.plot(z, w, mk, ms=3.4, mfc=fc, mec=INK, mew=.8, label=lab); j = np.argmax(w)
+        V[f"tThree{tag}Rms{g}"] = f"{np.sqrt(np.mean(e ** 2)):.1f}"; V[f"tThree{tag}Max{g}"] = f"{np.max(np.abs(e)):.1f}"; V[f"tThree{tag}Lim{g}"] = f"{.1 * np.mean(w - 28):.1f}"
+        if c == "A": V.update({f"tThree{tag}Peak": f"{w[j]:.0f}", f"tThree{tag}PeakAt": f"{z[j]:.0f}", f"tThree{tag}Drop": f"{w[j] - w[j:].min():.1f}"})
+    if c == "A": V.update(tThreeEightPeak=f"{m[i]:.0f}", tThreeEightExcess=f"{m[i] - max(r['T_wall_bae_c'].max(), r['T_wall_nekrs_c'].max()):.0f}", tThreeEightPeakAt=f"{zz[i]:.0f}", tThreeEightDrop=f"{m[i] - m[i:][zz[i:] <= 29].min():.1f}")
+    W = [r[f"T_wall_{k}_c"] for k in ("bae", "nekrs", "nemati")]; d = [np.sqrt(np.mean((W[p] - W[q]) ** 2)) for p, q in ((0, 1), (0, 2), (1, 2))]; V[f"tThreeRefLow{g}"] = f"{min(d):.1f}"; V[f"tThreeRefHigh{g}"] = f"{max(d):.1f}"
+    if c == "A": V["tThreeEightAboveLow"], V["tThreeEightAboveHigh"] = (f"{m[i] - w:.0f}" for w in (max(w.max() for w in W), min(w.max() for w in W)))
+    a.set_xlim(0, 40); a.set_xlabel("$x/D$"); a.set_title(t, loc="left", fontsize=8.5)
+ax[0].set_ylabel("wall temperature [°C]"); ax[1].legend(loc="lower right"); ax[0].set_ylim(35, 88); fig.tight_layout(); fig.savefig(OUT / "figures/direct_second.pdf"); plt.close(fig)
 (OUT / "pipe3d_values.tex").write_text("".join(f"\\newcommand{{\\{k}}}{{\\ensuremath{{{v}}}}}\n" for k, v in sorted(V.items()))); print("\n".join(f"{k}={v}" for k, v in sorted(V.items())))

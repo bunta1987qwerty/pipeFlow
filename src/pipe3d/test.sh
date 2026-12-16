@@ -12,6 +12,11 @@ $P mode=energy > $D/energy 2>&1; e=$(tail -1 $D/energy | grep -oE 'change [^,]*'
 c="nx=64 ngen=32 nr=32 nt=32 b=1.5 table=$TABLE noise=0.3 log=100 stat_from=0.1 stat_every=10"
 $P $c steps=400 ckpt=400 out=$D/one > $D/one.log; h=$(num $D/one.log 'heat [^ ]*%'); m=$(num $D/one.log 'mass [^ ]*'); v=$(num $D/one.log 'div [^ ]*'); ok "heat balance ($h % of the wall heat)" "abs($h) < 0.01"; ok "mass balance ($m of the inlet flux)" "abs($m) < 1e-4"; ok "continuity ($v)" "$v < 1e-9"
 x=$(num $D/one.log 'cold [^ ]*'); ok "no fluid colder than the inlet ($x of the volume)" "$x == 0"
+# 3b. the fifth-order scheme for the enthalpy: same balances, almost nothing colder than the inlet, wall temperature close to the default scheme's
+$P $c steps=400 ckpt=0 adv=mp5 out=$D/mp5 > $D/mp5.log; h=$(num $D/mp5.log 'heat [^ ]*%'); x=$(num $D/mp5.log 'cold [^ ]*')
+w=$(python3 -c "
+import csv
+a,b=[[float(r['T_wall']) for r in csv.DictReader(open('$D/'+n+'_pipe_wall.csv'))] for n in ('mp5','one')]; print('%.4f'%(max(abs(x-y) for x,y in zip(a,b))/(max(b)-301.15)))"); ok "adv=mp5: heat balance ($h %), $x of the volume colder than the inlet, wall temperature differs by $w of its rise" "abs($h) < 0.01 and $x < 1e-3 and 0 < $w < 0.05"
 # 4. stop and resume gives the same fields and averages
 $P $c steps=200 ckpt=200 out=$D/two > /dev/null; $P $c steps=200 ckpt=200 restart=$D/two.ckpt resume=1 out=$D/res > /dev/null
 e=$(python3 compare_ckpt.py $D/one.ckpt $D/res.ckpt | grep -v field=p | sed 's/.*relative_L2=\([^ ]*\).*/\1/' | sort -g | tail -1); ok "restart: largest field difference $e" "$e < 1e-12"; cmp -s $D/one_pipe_wall.csv $D/res_pipe_wall.csv && s=1 || s=0; ok "restart: same averages" "$s == 1"

@@ -24,8 +24,10 @@ At low Reynolds numbers step 1 can fall back to laminar flow from weak disturban
 | Unheated turbulent pipe, Re 5234 on the diameter, 576 x 96 x 192 cells | DNS of Pirozzoli et al. (2021) | mean velocity within 1%, peaks of the fluctuations within 2%, friction 1.7% higher |
 | Heated CO2, upward flow (case A) | DNS of He (2021) | peak reproduced; wall temperature within 1.0 K RMS with the limited scheme, 1.8 K with the central one, which differ from each other by up to 5 K |
 | Heated CO2, no gravity (case B) | DNS of He (2021) | **does not agree** with the limited scheme: wall hotter by up to 8 K. The central scheme is up to 11 K colder (1.2 K RMS from He) but leaves the physical range |
+| Heated CO2 at 8 MPa, no gravity | DNS of Bae et al. (2005), Nguyen et al. (2022), Nemati (2016) | RMS 2.9, 1.7 and 4.7 K; the first two within 10% of the rise; hotter than both at 29 D, where the references end (5.8 and 3.8 K) |
+| Heated CO2 at 8 MPa, upward flow | the same two | **does not agree**: peak 6 to 7 K too hot and 3 to 4 D too far downstream, RMS 6.5 and 4.5 K, cause unknown. Nemati (2016): RMS 3.2 K, peak 5 K lower and 2 D further downstream. The three references differ among themselves by RMS 2.9 to 4.8 K |
 
-The heated turbulent wall temperature depends on the scheme for the advected enthalpy (`adv`) by several kelvin on the grids used so far (1024 x 64 x 128 cells and 1.6 times coarser). The gap narrows slowly with refinement. Treat heated turbulent results as provisional: the enthalpy field is not resolved yet.
+The heated turbulent wall temperature depends on the scheme for the advected enthalpy (`adv`) by several kelvin on the grids used so far (1024 x 64 x 128 cells and 1.6 times coarser). The gap narrows slowly with refinement. Heated turbulent wall temperatures are therefore not validated.
 
 ## Equations
 
@@ -42,7 +44,7 @@ In these equations `T` stands for `cp_in (T - T_in) / 1e5` and `g` for `g R / U_
 
 - Cylindrical staggered grid, uniform in x and theta, tanh-clustered to the wall (`b`). Second-order central differences; the axis is crossed, not excluded.
 - Three-stage low-storage Runge-Kutta; theta-diffusion implicit (Crank-Nicolson) for r < `rimp`. Pressure: FFT in theta and x, tridiagonal in r, exact to rounding.
-- Advected enthalpy: Koren limiter (`adv=koren`). Central differences (`adv=central`) create fluid colder than the inlet at sharp fronts and leave the property table.
+- Advected enthalpy: Koren limiter (`adv=koren`), or the fifth-order scheme MP5 of Suresh and Huynh (`adv=mp5`), which damps less. MP5 falls back to Koren within two cells of the wall, axis, inlet and outlet. It is not strictly bounded: a square wave in one dimension overshoots by up to 1% at cfl 0.4 and not at 0.2, and in heated runs about a millionth of the fluid is slightly colder than the inlet. Central differences (`adv=central`) create fluid colder than the inlet at sharp fronts and leave the property table.
 - Thermal expansion: div G = -(d rho/dh)(dh/dt) at the end of each sub-step (`drho=rate`). Density differences (`drho=step`) lose about 1% of the wall heat at dt = 4e-3.
 - Conduction through the integral K(h) of k/cp, which follows the variation of cp between two cells; its accuracy is that of the table and of the grid. Uniform heat flux from z = 0; convective outlet.
 
@@ -76,7 +78,7 @@ the exact entrance solution: Nusselt number within 0.3% for z/D > 1, friction wi
 
 - The friction of the unheated pipe is about 4% above the published value on the grid of the heated runs. Use the finer grid when friction matters.
 - Fields converge with first order in dt, with a small constant (3e-5 of h at dt = 4e-3).
-- One shared-memory node only. Uniform wall heat flux only. Used only for CO2 at 8.57 MPa so far. `make_table.py` makes tables for other pressures and fluids
+- One shared-memory node only. Uniform wall heat flux only. Used only for CO2 at 8 and 8.57 MPa so far. `make_table.py` makes tables for other pressures and fluids
   (needs CoolProp; supercritical pressure only).
 ## What a run stores
 - `OUT.ckpt`: the latest complete field; `keep=M` also keeps every M-th one as `OUT.t<time>.ckpt` (0.4 GB on 1024 x 64 x 128 cells).

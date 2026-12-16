@@ -160,6 +160,30 @@ struct Poisson {
     }
 };
 
+// MP5 on uniformly spaced cell averages, left state at the right face.
+// Suresh & Huynh, NASA TM-107367 (1997), fifth-order polynomial with
+// monotonicity/curvature bounds. Reversing arguments gives the right state.
+static inline __attribute__((always_inline)) double mp5_choose(bool test,double x,double y) {
+    uint64_t a,b; std::memcpy(&a,&x,8); std::memcpy(&b,&y,8);
+    const uint64_t m=uint64_t(0)-uint64_t(test); a=(a&m)|(b&~m);
+    std::memcpy(&x,&a,8); return x;
+}
+static inline __attribute__((always_inline)) double mp5_face(double a, double b, double c, double d, double e) {
+    auto mm2=[](double x,double y) __attribute__((always_inline)) { return mp5_choose(x*y>0,std::copysign(std::min(std::abs(x),std::abs(y)),x),0.); };
+    auto mm4=[](double a,double b,double c,double d) __attribute__((always_inline)) {
+        const bool ok=((a>0) & (b>0) & (c>0) & (d>0)) | ((a<0) & (b<0) & (c<0) & (d<0));
+        return mp5_choose(ok,std::copysign(std::min(std::min(std::min(std::abs(a),std::abs(b)),std::abs(c)),std::abs(d)),a),0.);
+    };
+    const double v=(2*a-13*b+47*c+27*d-3*e)/60;
+    const double mono=c+mm2(d-c,4*(c-b));
+    const double dm=a-2*b+c, dc=b-2*c+d, dp=c-2*d+e;
+    const double m=mm4(4*dc-dm,4*dm-dc,dc,dm), p=mm4(4*dc-dp,4*dp-dc,dc,dp);
+    const double ul=c+4*(c-b), md=.5*(c+d-p), lc=c+.5*(c-b)+4*m/3;
+    const double lo=std::max(std::min(std::min(c,d),md),std::min(std::min(c,ul),lc));
+    const double hi=std::min(std::max(std::max(c,d),md),std::max(std::max(c,ul),lc));
+    return mp5_choose((v-c)*(v-mono)<=0,v,std::max(lo,std::min(hi,v)));
+}
+
 struct Domain {
     Grid g; Props pr; bool periodic, heated; double Re, Pr, gx, Q, xh0; int jimp; size_t si, sj, N;
     FTVector<double> ux, ur, ut, Gx, Gr, Gt, h, K, rho, rho_old, rt, mu, div, p, a[4], b[4]; vector<double> Kw, muw; Poisson ps; double dpdx = 0, divmax = 0, time = 0, hclip = 0;
@@ -265,7 +289,7 @@ if (heated) {
         }
         if (heated) { if (periodic) wrap(div); else { copyplane(div, 0, -1); copyplane(div, g.nx - 1, g.nx); } halo(div, 0, false); }
     }
-    struct HRow { vector<double> theta_row, fx0, fx1, fr0, fr1, ft; HRow(int nt) : theta_row(size_t(nt) + 4), fx0(nt), fx1(nt), fr0(nt), fr1(nt), ft(nt + 1) {} };
+    struct HRow { vector<double> theta_row, theta_mp5, fx0, fx1, fr0, fr1, ft; HRow(int nt) : theta_row(size_t(nt) + 4), fx0(nt), fx1(nt), fr0(nt), fr1(nt), ft(nt + 1) {} };
     // dh/dt on one row of cells from the present G, h, K: (h div G - div(flux)) / rho; without the theta-conduction where that is implicit (j < jimp)
     void enthalpy_rate(int i, int j, double* R3, HRow& wk) const {
         const double idx = 1 / g.dx, idt = 1 / g.dth, kap = 1 / (Re * Pr); const int nt = g.nt, nr = g.nr; const size_t si = this->si, sj = this->sj;
@@ -281,26 +305,82 @@ if (heated) {
                     const double* H = h + c0; const ptrdiff_t S = si, J = sj; double* hp = theta_row.data(); std::copy(H, H+nt, hp+2); hp[0]=H[nt-2]; hp[1]=H[nt-1]; hp[nt+2]=H[0]; hp[nt+3]=H[1];
                     const double* xm2 = H - (i > 0 ? 2*S : S); const double* xp2 = H + (i+1 < g.nx ? 2*S : S);
                     const double* rm2 = H - (j > 0 ? 2*J : J); const double* rp2 = H + (j+2 <= nr ? 2*J : J);
+if (!mp5 || !(periodic || (i+1>=3 && i+1<=g.nx-3))) {
 #pragma omp simd
                     for(int k=0;k<nt;++k) { size_t c=c0+k; fx1[k]=Gx[c+si]*lim(Gx[c+si],H[k-S],H[k],H[k+S],xp2[k]); }
+                    }
                     if(i == 0 && !periodic) {
 #pragma omp simd
                         for(int k=0;k<nt;++k) fx0[k]=Gx[c0+k]*H[k-S];
-                    } else {
+                    } else if (!mp5 || !(periodic || (i>=3 && i<=g.nx-3))) {
 #pragma omp simd
                         for(int k=0;k<nt;++k) { size_t c=c0+k; fx0[k]=Gx[c]*lim(Gx[c],xm2[k],H[k-S],H[k],H[k+S]); }
                     }
-                    if(wall) std::fill(fr1.begin(),fr1.end(),0.0); else {
+                    if(wall) std::fill(fr1.begin(),fr1.end(),0.0); else if (!mp5 || !(j+1>=3 && j+1<=nr-3)) {
 #pragma omp simd
                         for(int k=0;k<nt;++k) {size_t c=c0+k; fr1[k]=Gr[c+sj]*lim(Gr[c+sj],H[k-J],H[k],H[k+J],rp2[k]);}
                     }
-                    if(!j) std::fill(fr0.begin(),fr0.end(),0.0); else {
+                    if(!j) std::fill(fr0.begin(),fr0.end(),0.0); else if (!mp5 || !(j>=3 && j<=nr-3)) {
 #pragma omp simd
                         for(int k=0;k<nt;++k) {size_t c=c0+k;fr0[k]=Gr[c]*lim(Gr[c],rm2[k],H[k-J],H[k],H[k+J]);}
                     }
+if (!mp5) {
 #pragma omp simd
                     for(int k=0;k<nt;++k) {size_t c=c0+k; ft[k]=Gt[c]*lim(Gt[c],hp[k],hp[k+1],hp[k+2],hp[k+3]);}
                     ft[nt]=ft[0];
+                    }
+                    // MP5 is evaluated only when selected. Koren values above
+                    // remain the fallback within two faces of physical boundaries.
+                    // For radial stretching this is the requested uniform-index
+                    // reconstruction, not a proven fifth-order nonuniform formula.
+                    if (mp5) {
+                        // Separate periodic scratch avoids a signed remainder per
+                        // sample while keeping every face's input exactly the same.
+                        wk.theta_mp5.resize(size_t(nt)+6);
+                        double *pad=wk.theta_mp5.data();
+                        std::copy(H,H+nt,pad+3);
+                        for (int z=0;z<3;++z) {
+                            pad[z]=H[(z-3+3*nt)%nt];
+                            pad[nt+3+z]=H[z%nt];
+                        }
+                        auto face = [&](double flux, auto sample) __attribute__((always_inline)) {
+                            const double pos=mp5_face(sample(-2),sample(-1),sample(0),sample(1),sample(2));
+                            const double neg=mp5_face(sample(3),sample(2),sample(1),sample(0),sample(-1));
+                            return flux * mp5_choose(flux>0,pos,mp5_choose(flux<0,neg,0.));
+                        };
+                        auto xface = [&](int f, int k, double flux) __attribute__((always_inline)) {
+                            auto sample=[&](int off) __attribute__((always_inline)) { int q=f-1+off; if(periodic) q=(q%g.nx+g.nx)%g.nx; return h[id(q,j,k)]; };
+                            return face(flux,sample);
+                        };
+                        auto rface = [&](int f, int k, double flux) __attribute__((always_inline)) {
+                            auto sample=[&](int off) __attribute__((always_inline)) { return h[id(i,f-1+off,k)]; };
+                            return face(flux,sample);
+                        };
+                        if(periodic || (i+1>=3 && i+1<=g.nx-3)) {
+#pragma omp simd
+                            for (int k=0;k<nt;++k) fx1[k]=xface(i+1,k,Gx[c0+k+si]);
+                        }
+                        if(periodic || (i>=3 && i<=g.nx-3)) {
+#pragma omp simd
+                            for (int k=0;k<nt;++k) fx0[k]=xface(i,k,Gx[c0+k]);
+                        }
+                        if(j+1>=3 && j+1<=nr-3) {
+#pragma omp simd
+                            for (int k=0;k<nt;++k) fr1[k]=rface(j+1,k,Gr[c0+k+sj]);
+                        }
+                        if(j>=3 && j<=nr-3) {
+#pragma omp simd
+                            for (int k=0;k<nt;++k) fr0[k]=rface(j,k,Gr[c0+k]);
+                        }
+#pragma omp simd
+                        for (int k=0;k<nt;++k) {
+                            const double pos=mp5_face(pad[k],pad[k+1],pad[k+2],pad[k+3],pad[k+4]);
+                            const double neg=mp5_face(pad[k+5],pad[k+4],pad[k+3],pad[k+2],pad[k+1]);
+                            const double flux=Gt[c0+k];
+                            ft[k]=flux*mp5_choose(flux>0,pos,mp5_choose(flux<0,neg,0.));
+                        }
+                        ft[nt]=ft[0];
+                    }
 #pragma omp simd
                     for(int k=0;k<nt;++k) {size_t c=c0+k;
                         auto df = [&](size_t d, size_t st, double i1) { return kap * (K[d] - K[d - st]) * i1; };
@@ -520,7 +600,7 @@ if (heated) {
             if (s == 2) { double Q = 0; for (int i = 0; i < nx; ++i) Q += q(i) * 2 * M_PI * g.dx; bal.energy = Q ? (total(true) - bal.E0 - bal.fe) / dt / Q : 0; bal.mass = (total(false) - bal.M0 - bal.fm) / dt / in; } }
     }
     // bal: energy and mass that appear or vanish in one step, as a share of the wall heat and of the inlet mass flux
-    int passes = 2, most_passes = 0; bool force = true, koren = true, rate = false, watch = false; struct Balance { double E0 = 0, M0 = 0, fe = 0, fm = 0, last = 0, energy = 0, mass = 0; } bal; vector<double> outprev; double inlet(int j) const { return 2 * (1 - g.c(j) * g.c(j)); }
+    int passes = 2, most_passes = 0; bool force = true, koren = true, mp5 = false, rate = false, watch = false; struct Balance { double E0 = 0, M0 = 0, fe = 0, fm = 0, last = 0, energy = 0, mass = 0; } bal; vector<double> outprev; double inlet(int j) const { return 2 * (1 - g.c(j) * g.c(j)); }
     void start() { for (auto pq : {std::pair(&Gx, &ux), std::pair(&Gr, &ur), std::pair(&Gt, &ut)}) *pq.first = *pq.second; if (heated) { properties();
 #pragma omp parallel for
             for (int i = 0; i <= g.nx; ++i) for (int j = 0; j < g.nr; ++j) for (int k = 0; k < g.nt; ++k) { size_t c = id(i, j, k); Gx[c] *= 0.5 * (rho[c] + rho[c - si]); } }
