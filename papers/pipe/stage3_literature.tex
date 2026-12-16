@@ -1,0 +1,14 @@
+\newcommand{\literaturetable}{\begin{table}[H]\centering\small
+\caption{Laminar entrance: marching solution against the literature (uniform inlet, Fanning $f$, $x^+=x/(D_hRe)$).}
+\label{tab:literature}\resizebox{\textwidth}{!}{\begin{tabular}{lllll}\toprule
+Quantity & This work & Literature & Solution in the literature & Source \\\midrule
+Pipe $u_{max}/U_b$, 8 stations $x^+=0.0004$--0.050 & -0.41\% to -0.05\% & tabulated & Manohar, boundary-layer equations & \cite{shah71} Table 5 \\
+Pipe $K$ at $x^+=0.0536$ & 1.228 & 1.2135 & Manohar, boundary-layer equations & \cite{shah71} Table 5 \\
+Pipe $L_{hy}^+$ (99\% of $u_{max}$) & 0.0554 & just above 0.050 & Manohar (from Table 5) & \cite{shah71} \\
+Pipe $f_{app}Re$, $x^+=5\times10^{-4}$--0.1 & -1.2\% to +2.0\% & Shah, $K(\infty)=1.25$ & correlation & \cite{ghiaasiaan} \\
+Channel $K(\infty)$ & 0.670 & 0.676 & Bodoia \& Osterle, boundary-layer & \cite{citeseer} \\
+Channel $L_{hy}^+$ & 0.0108 & 0.011 & Bodoia \& Osterle, boundary-layer & \cite{citeseer} \\
+Channel $f_{app}Re$ & -1.6\% to +2.1\% & Shah, $K(\infty)=0.674$ & correlation & \cite{ghiaasiaan} \\
+Annulus $R_i/R_o=0.5$, $fRe$ & 23.814 & 23.813 & exact & \cite{shah71} Table 34 \\
+Integral method: $x^+$ at fully developed $U_c$, pipe / channel & 0.0330 / 0.0063 & 0.0260 / 0.00588 & McComas, inviscid core & \cite{shah71} Table 34 \\\bottomrule
+\end{tabular}}\end{table}}

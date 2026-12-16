@@ -1,0 +1,22 @@
+# Laminar entrance-flow reference values (uniform inlet). Fanning f, Re and x+ = x/(D_h Re) on the hydraulic diameter.
+# Read from page images of Shah & London (1971), Stanford TR 75 / DTIC AD0736260 (archive.org copy).
+# "secondary" rows come from a later comparison table (see source).
+quantity,geometry,value,solution,source
+u_max_at_x_plus_0.000400,tube,1.13032,Manohar boundary-layer finite difference,Shah & London 1971 Table 5 p.70
+u_max_at_x_plus_0.001175,tube,1.21577,Manohar boundary-layer finite difference,Shah & London 1971 Table 5 p.70
+u_max_at_x_plus_0.002725,tube,1.32008,Manohar boundary-layer finite difference,Shah & London 1971 Table 5 p.70
+u_max_at_x_plus_0.004725,tube,1.41497,Manohar boundary-layer finite difference,Shah & London 1971 Table 5 p.70
+u_max_at_x_plus_0.007825,tube,1.52733,Manohar boundary-layer finite difference,Shah & London 1971 Table 5 p.70
+u_max_at_x_plus_0.012825,tube,1.66349,Manohar boundary-layer finite difference,Shah & London 1971 Table 5 p.70
+u_max_at_x_plus_0.030025,tube,1.89997,Manohar boundary-layer finite difference,Shah & London 1971 Table 5 p.70
+u_max_at_x_plus_0.050025,tube,1.97986,Manohar boundary-layer finite difference,Shah & London 1971 Table 5 p.70
+K_at_x_plus_0.053625,tube,1.2135,Manohar boundary-layer finite difference,Shah & London 1971 Table 5 p.70
+K_inf,tube,1.3333,McComas inviscid-core approximation,Shah & London 1971 Table 34 p.175
+L_hy_plus,tube,0.0260,McComas inviscid-core approximation,Shah & London 1971 Table 34 p.175
+K_inf,plates,0.6857,McComas inviscid-core approximation,Shah & London 1971 Table 34 p.175
+L_hy_plus,plates,0.00588,McComas inviscid-core approximation,Shah & London 1971 Table 34 p.175
+fRe,annulus_0.5,23.813,exact fully developed,Shah & London 1971 Table 34 p.175
+K_inf,plates,0.676,Bodoia & Osterle 1961 boundary-layer,secondary comparison table (CiteSeerX 0134b06b0559a1fdfaa1a2cf551543731d197fbd) Table 1
+L_hy_plus,plates,0.011,Bodoia & Osterle 1961 boundary-layer,secondary comparison table (CiteSeerX 0134b06b0559a1fdfaa1a2cf551543731d197fbd) Table 1
+K_inf_correlation,tube,1.25,Shah correlation constant,Ghiaasiaan 2011 eqs. 4.2.13-16
+K_inf_correlation,plates,0.674,Shah correlation constant,Ghiaasiaan 2011 eqs. 4.2.13-16

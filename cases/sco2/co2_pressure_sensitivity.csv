@@ -1,0 +1,11 @@
+# CoolProp 8.1.0: Span-Wagner EOS, Laesecke-Muzny 2017 viscosity, Huber et al. 2016 conductivity
+# 8.000 vs 8.013 MPa, T = 288.15-333.15 K
+quantity,value
+max_drho_rel_fixed_T,0.023316
+max_dcp_rel_fixed_T,0.085654
+max_dcp_rel_fixed_h,0.023414
+max_dk_rel_fixed_h,0.0059731
+max_dmu_rel_fixed_h,0.0012887
+Tpc_shift_K,0.08
+max_drho_rel_fixed_h,0.0015959
+max_dT_fixed_h_K,0.1034

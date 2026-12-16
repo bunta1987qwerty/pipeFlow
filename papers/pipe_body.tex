@@ -1,0 +1,250 @@
+\section{Introduction}
+Carbon dioxide just above its critical pressure changes from a dense, liquid-like fluid to a light, gas-like one over a few degrees, without a phase change. The change is centred on the pseudocritical temperature $T_{pc}$, where the specific heat has its maximum.
+Power cycles exploit the dense fluid near the critical point~\cite{dostal}, so heat exchangers have to work across this range.
+In a heated vertical tube with upward flow, the wall temperature can then rise to a local peak although the heat flux is uniform. This \emph{heat-transfer deterioration} limits the heat flux that a tube can carry, and it is difficult to predict.
+
+Its causes have been studied for decades. Yoo's review~\cite{yoo} names property variation across the layer, acceleration of the bulk flow and buoyancy, and concludes that no single correlation captures deterioration. McEligot \emph{et al.}~\cite{mceligot20} compare the criteria in use and find that they behave differently.
+In tubes at conditions close to those studied here, Liu \emph{et al.}~\cite{liu20} report that buoyancy dominates over acceleration and that the buffer layer is decisive.
+Direct numerical simulation (DNS) of heated upward pipe flow shows how the turbulence is suppressed and later regenerated~\cite{he21jfm,he21}, at bulk Reynolds numbers of a few thousand.
+
+At the Reynolds numbers of experiments, predictions rest on models. Reduced models range from a two-layer description of the wall region~\cite{kimkim11} to integral relations with a mixing length, applied to cooled horizontal tubes~\cite{mao16}.
+Turbulence models with transport equations have been corrected for density variation~\cite{pecnik,otero18} and fitted with a variable turbulent Prandtl number~\cite{du20prt}.
+The closest study is that of Otero Rodriguez \emph{et al.}~\cite{otero}. They applied several such models to the experiment of Kim \emph{et al.}~\cite{kim}, found that the models disagree with it and with each other, and found the result sensitive to the turbulent Prandtl number.
+
+That comparison leaves several points open. It does not show the model variants at the lowest heat flux, where the experiment does not deteriorate, so a variant that deteriorates everywhere would pass unnoticed. It reports no runs without gravity, so the part played by buoyancy in each model is inferred. The models are judged on one experiment. And it does not ask which property of a model makes deterioration possible.
+
+This paper takes up these points with a single marching solver. The question is what a calculation needs before it shows deterioration, and how far the result can then be trusted.
+The first attempt uses the simplest closure, a mixing length, and fails. Three models that solve transport equations for the turbulence are then run at the same conditions, with and without gravity, and do deteriorate. To find out why, the response of the two kinds of closure to buoyancy is compared, and the explanation this suggests is tested by changing one element at a time.
+Finally, the closures are applied without any change to a DNS and to a second experiment. No model constant is adjusted to the data.
+
+Section~\ref{sec:method} describes the cases and the method, and Sec.~\ref{sec:const} tests it with constant properties. Sections~\ref{sec:ml} and~\ref{sec:transport} give the results with the mixing length and with the transport models. Section~\ref{sec:shear} examines the effect of buoyancy on the shear stress and the turbulence, and Sec.~\ref{sec:tests} tests the explanation. Section~\ref{sec:other} turns to the two other cases, and Sec.~\ref{sec:scope} discusses what can be concluded.
+The appendices contain the development of the solver from constant-property ducts, its verification, the model equations and supporting estimates.
+
+\section{Cases and method}\label{sec:method}
+\subsection{Cases}
+Table~\ref{tab:cases} lists the three sources of data. The main case is the experiment of Kim \emph{et al.}~\cite{kim}: CO$_2$ at 8~MPa flows upward through a heated tube at three wall heat fluxes $q_w$. The other two were not used to choose the closures.
+All three were read from published figures. For the experiment of Kim \emph{et al.}\ the source is the reproduction by Otero Rodriguez \emph{et al.}~\cite{otero}, read to about $\pm0.5$~K; neither the uncertainty of the measurement nor the origin of the axial coordinate is given there. Repeated readings of the other two differ by at most 0.2~K for the DNS and 1.6~K for the second experiment, mostly beside its steep peaks.
+
+\begin{table}[!htbp]\centering\renewcommand{\baselinestretch}{1.1}\small
+\caption{Cases. $p$: pressure, $D$: tube diameter, $G$: mass flux, $Re_{in}=GD/\mu$ at the inlet. All are CO$_2$ in upward flow; the DNS has a second case without gravity.}
+\label{tab:cases}
+\begin{tabular}{lcccccc}\toprule
+Source & $p$ & $D$ & $G$ & inlet & $q_w$ & $Re_{in}$\\
+& [MPa] & [mm] & [kg/(m$^2$s)] & [$^\circ$C] & [kW/m$^2$] &\\\midrule
+Kim \emph{et al.}~\cite{kim}, experiment & 8 & 7.8 & 314 & 15 & 20, 23, 30 & 29\,000\\
+He~\cite{he21}, DNS & 8.57 & 2.0 & 167 & 28 & 30.87 & 5234\\
+Kline, in Sears~\cite{sears}, experiment & 8.34 & 8.0 & 400.7 & 14.9 & 35.4 & 37\,000\\\bottomrule
+\end{tabular}
+\end{table}
+
+In this paper a \emph{peak} is a local maximum of the wall temperature followed by a fall of at least 1~K, for data and calculations alike. A flow is said to \emph{deteriorate} if the wall temperature has a peak or rises by more than 1~K per diameter beyond $x/D=10$, where $x$ is measured from the start of heating. By this definition the experiment of Kim \emph{et al.}\ does not deteriorate at 20~kW/m$^2$. It has two peaks at 23~kW/m$^2$ and one at 30~kW/m$^2$.
+
+\subsection{Fluid}
+\begin{figure}[!htbp]\centering
+\includegraphics{figures/properties.pdf}
+\caption{Properties of CO$_2$ at 8~MPa relative to their values at the inlet temperature of 15~$^\circ$C: specific heat $c_p$, thermal conductivity $\lambda$, density $\rho$ and viscosity $\mu$.}
+\label{fig:props}
+\end{figure}
+The critical point of CO$_2$ is at \sFourTcritC~$^\circ$C and \sFourPcrit~MPa, so 8~MPa is only 8\% above the critical pressure and the variation of the properties is severe (Fig.~\ref{fig:props}).
+Between 15 and 45~$^\circ$C the density falls to \sFourRatioRho\ and the viscosity to \sFourRatioMu\ of the inlet value, while $c_p$ passes through a peak thirteen times as high. Of the enthalpy needed for this heating, \sFourPbFrac\% is absorbed within 2~K of $T_{pc}=\sFourTpcC$~$^\circ$C, which is why the crossing is also called pseudo-boiling~\cite{banuti}.
+Two consequences follow for a calculation. The energy equation must be solved for the enthalpy $h$, which varies smoothly, with all properties as functions of $h$. And gravity cannot be neglected, because light fluid at the wall surrounds a dense core.
+The properties come from CoolProp~\cite{coolprop}, with the equation of state of Span and Wagner~\cite{span} and the transport correlations of Refs.~\cite{laesecke,huber}, tabulated at the inlet pressure. The pressure drop along the tube, at most 13~kPa, changes the density at given $h$ by at most \sFourSensRhoH\% and $c_p$ by at most \sFourSensCpH\%. The Mach number stays below 0.003.
+
+\subsection{Equations and solver}
+The flow is steady in the mean and axisymmetric, and gradients along the tube are much smaller than those across it. With $u$ and $v$ the axial and radial velocity, the boundary-layer form of the conservation equations is
+\begin{equation}
+\frac{\partial (r\rho u)}{\partial x}+\frac{\partial (r\rho v)}{\partial r}=0,
+\end{equation}
+\begin{equation}
+\rho u\frac{\partial u}{\partial x}+\rho v\frac{\partial u}{\partial r}=-\frac{dp}{dx}+\rho g_x+\frac{1}{r}\frac{\partial}{\partial r}\Big[r(\mu+\mu_t)\frac{\partial u}{\partial r}\Big],\label{eq:mom}
+\end{equation}
+\begin{equation}
+\frac{\partial (r\rho u h)}{\partial x}+\frac{\partial (r\rho v h)}{\partial r}=\frac{\partial}{\partial r}\Big[r\Big(\frac{\lambda}{c_p}+\frac{\mu_t}{Pr_t}\Big)\frac{\partial h}{\partial r}\Big],\label{eq:energy}
+\end{equation}
+with $g_x=-9.81$~m/s$^2$ in upward flow and 0 in the runs without gravity. The wall is smooth, the heat flux there is uniform, and the mass flux is constant.
+The equations are marched from the inlet in finite-volume form, implicit in $x$. The pressure gradient is an unknown at every station and follows from conservation of mass: the momentum equation is linear in $dp/dx$, so two solutions are combined to give the required mass flux. Each station is iterated until enthalpy and velocity stop changing. The enthalpy gained by the flow equals the heat added to within $10^{-6}$ in all runs.
+The flow is turbulent from the inlet. In the case of Kim \emph{et al.}\ it develops over 40 unheated diameters before the heating starts. The transport models also need inlet profiles of the turbulence, which come from a separate isothermal run over 100 diameters; doubling that length changes the wall temperature by less than 0.1~K.
+
+The marching form excludes axial diffusion and reversed flow. The axial velocity is positive in all stored profiles. Appendix~\ref{sec:ducts} describes the solver for constant properties and Appendix~\ref{sec:verif} its verification.
+
+\subsection{Closures}\label{sec:closures}
+Four closures give the eddy viscosity $\mu_t$. The simplest is a mixing length, $\mu_t=\rho\ell^2|\partial u/\partial r|$, with Nikuradse's distribution of $\ell$ in a pipe and van Driest's damping~\cite{schlichting}. The damping factor $1-\exp(-y^*/26)$ depends on the wall coordinate $y^*=y\sqrt{\tau_w\rho}/\mu$, where $y$ is the distance from the wall and $\tau_w$ the wall shear stress.
+The other three are models with transport equations: the $k$--$\varepsilon$ model of Myong and Kasagi (MK)~\cite{mk}, with equations for the turbulence energy $k$ and its dissipation rate; Menter's shear-stress-transport $k$--$\omega$ model (SST)~\cite{menter}; and the one-equation model of Spalart and Allmaras (SA)~\cite{spalart}, which transports a viscosity-like variable and has no $k$.
+
+The suffix $\rho$, as in MK-$\rho$, marks the variants whose diffusion terms, and in MK also the damping, are corrected for density variation~\cite{pecnik,otero18}. The turbulent Prandtl number $Pr_t$ is 0.9 unless stated; $Pr_t=1$ and three algebraic forms were also run. Buoyancy acts through the mean flow in all runs. Its direct effect on the turbulence, the production term $G_k$, is included only where stated. Appendix~\ref{sec:models} gives the equations.
+
+The choice of closures was not blind. MK and SST were taken from Ref.~\cite{otero}, and SA was added because it was reported there to be the only one that deteriorates at 23~kW/m$^2$. Agreement with the experiment of Kim \emph{et al.}\ is therefore weak evidence, which is the reason for the tests in Sec.~\ref{sec:other}.
+
+\section{Constant-property test}\label{sec:const}
+\begin{figure}[!htbp]\centering
+\includegraphics{figures/constant_property.pdf}
+\caption{Fully developed pipe flow with constant properties: error of the calculated friction factor and Nusselt number relative to DNS~\cite{pirozzoli21,pirozzoli24,pirozzoli22}, with $Pr_t=0.9$. Shaded: range of the bulk Reynolds number and of the Prandtl number in the experiment of Kim \emph{et al.}}
+\label{fig:constant}
+\end{figure}
+Before the closures are judged on a difficult flow, they should be shown to work on a simple one. Figure~\ref{fig:constant} compares them with DNS of fully developed pipe flow with uniform heat flux.
+For $Re_b\ge17\,000$ the friction factor is between \n{\sFourFrMlMin}\% and \n{\sFourFrMlMax}\% off with the mixing length and between \n{\sFourFrSaMin}\% and \n{\sFourFrMkMax}\% with the transport models. For $Pr\ge0.25$ the Nusselt number is between \n{\sFourNuMlMidMin}\% and \n{\sFourNuMlMidMax}\% off with the mixing length, \n{\sFourNuMkMidMin}\% and \n{\sFourNuMkMidMax}\% with MK, \n{\sFourNuSstMidMin}\% and \n{\sFourNuSstMidMax}\% with SST, and \n{\sFourNuSaMidMin}\% and \n{\sFourNuSaMidMax}\% with SA.
+The simplest closure is the most accurate here. The errors of the next sections, where the calculated and measured heat-transfer coefficients differ by a factor of about two, therefore come mainly from the response of the closures to property variation and buoyancy, or from the experiment, and not from a deficiency that is already present at constant properties.
+
+At $Re_b=5300$ all closures but SA overpredict the friction by \n{\sFourFrMkLow}\% to \n{\sFourFrSstLow}\%, and the Nusselt number is up to \n{\sFourNuSstLowReMax}\% too high. This matters for the DNS of He, which has that Reynolds number (Sec.~\ref{sec:other}).
+
+\section{Results with the mixing length}\label{sec:ml}
+\begin{figure}[!htbp]\centering
+\includegraphics{figures/wall_temperature.pdf}
+\caption{Wall temperature along the heated tube of Kim \emph{et al.}\ in upward flow (top) and in the same calculations without gravity (bottom), with $Pr_t=0.9$. Circles: experiment, always upward, read from Ref.~\cite{otero} to about $\pm0.5$~K. Horizontal line: $T_{pc}$. Without gravity no closure deteriorates.}
+\label{fig:tw}
+\end{figure}
+Figure~\ref{fig:tw} compares the calculated wall temperature with the experiment. Consider first the mixing length. At 20~kW/m$^2$ it follows the measured wall temperature through the pseudocritical point, with a mean error of \n{\sFourErrTwentyUpward}~K and a largest error of \sFourMaxErrTwentyUpward~K. At 23 and 30~kW/m$^2$ it shows no deterioration. It misses the measured wall temperature by up to \sFourMaxErrTwentyThreeUpward\ and \sFourMaxErrThirtyUpward~K.
+Jackson's correlation for forced convection~\cite{jackson02}, evaluated at the calculated bulk temperature, behaves in the same way, with mean errors of \n{\sFourErrTwentyJackson}, \n{\sFourErrTwentyThreeJackson} and \n{\sFourErrThirtyJackson}~K.
+
+The size of the failure can be stated without a turbulence model. The energy balance fixes the bulk enthalpy, $h_b(x)=h_{in}+4q_wx/(GD)$, and the equation of state then gives the bulk temperature $T_b$. The measured heat-transfer coefficient $q_w/(T_w-T_b)$ stays above \sFourHexpMinTwenty~kW/(m$^2$K) at 20~kW/m$^2$, but falls to \sFourHexpMinTwentyThree\ and \sFourHexpMinThirty~kW/(m$^2$K) at the peaks for 23 and 30~kW/m$^2$, about half the value for forced convection.
+
+Gravity does not help the mixing length. It lowers the calculated wall temperature and so increases the error. Buoyancy accelerates the light fluid near the wall, which raises the calculated wall shear stress at 30~kW/m$^2$ by \sFourTauWallRiseThirty\% at $x/D=30$. The damping then weakens and the mixing near the wall increases.
+Variable properties, buoyancy and this mixing length are therefore not enough at the conditions of the experiment. The natural next step is a closure that calculates the turbulence itself.
+
+\section{Results with the transport models}\label{sec:transport}
+\begin{table}[!htbp]\centering\renewcommand{\baselinestretch}{1.1}\small\setlength{\tabcolsep}{3.5pt}
+\caption{Wall temperature against the experiment of Kim \emph{et al.}\ in upward flow: root-mean-square (RMS) error in K, and peaks in $^\circ$C at $x/D$ (the two hottest). ``Rise'': deterioration without a peak. $G_k$: with buoyancy production. Further variants and the runs without gravity are in Table~\ref{tab:more}.}
+\label{tab:closures}
+\begin{tabular}{@{}lccccccc@{}}\toprule
+& & \multicolumn{2}{c}{20~kW/m$^2$} & \multicolumn{2}{c}{23~kW/m$^2$} & \multicolumn{2}{c}{30~kW/m$^2$}\\
+Closure & $Pr_t$ & RMS & peaks & RMS & peaks & RMS & peaks\\\midrule
+\input{table_closures.tex}
+\end{tabular}
+\end{table}
+
+\subsection{The effect of gravity}
+At 30~kW/m$^2$ every transport model shows a peak in upward flow [Fig.~\ref{fig:tw}(c) and Table~\ref{tab:closures}]. Without gravity none does, at any of the three heat fluxes [Fig.~\ref{fig:tw}(d)--(f)]. The two sets of runs differ only in $g_x$, so in these models deterioration is an effect of buoyancy. The DNS of He~\cite{he21} shows the same in a smaller tube: the wall temperature has a peak with gravity and rises steadily without it.
+At a higher heat flux the separation is less strict. At 50~kW/m$^2$ without gravity, MK-$\rho$ and SA-$\rho$ show shallow peaks, with falls of \tFallMkForced\ and \tFallSaForced~K, against more than 20~K with gravity.
+The peaks appear without the production term $G_k$: the indirect effect of buoyancy, through the mean velocity, is enough.
+
+The outcome also depends on the details of the model. The peak of SST-$\rho$ is weak, \tSstRhoT~$^\circ$C against \sFourDataPeakThirty~$^\circ$C measured, and is followed by a fall of only \tSstRhoFall~K. Without its density correction, MK has its peak at $x/D=\sFourTrPeakZMk$ instead of \sFourTrPeakZMkrho.
+
+\subsection{The onset and the turbulent Prandtl number}
+The case at 20~kW/m$^2$, which does not deteriorate in the experiment, separates the variants best. MK-$\rho$ with $Pr_t=0.9$ follows it with an RMS error of \sFourTrRmsTwentyMkrho~K. With $Pr_t=1$, with any of the three algebraic forms, or with $G_k$, it deteriorates there too, and the error rises to 10--14~K. A change of 11\% in a parameter that is known no better than that decides whether this model deteriorates.
+SST is less sensitive: none of its variants deteriorates at 20~kW/m$^2$.
+
+\subsection{The size of the peak}
+At 30~kW/m$^2$ MK-$\rho$ has its peak at the measured position but \sFourTrPeakMkrho~$^\circ$C hot, \tMkExcess~K too high. The agreement in position is fortuitous: a heat flux 5\% lower or higher moves this peak to $x/D=\sFourSensMinusZMkrho$ or \sFourSensPlusZMkrho.
+SST with $Pr_t=0.9$ is close to the measured height, \sFourTrPeakSst~$^\circ$C, but 11 diameters downstream. With $Pr_t=1$ its position is close and the height, \sFourTrPeakSstprtone~$^\circ$C, is far too large. SA-$\rho$ has its peak at $x/D=\sFourTrPeakZSarho$, well upstream.
+Downstream of the peaks the models part company as well [Fig.~\ref{fig:tw}(c)]: at the end of the tube they range from \sFourTwEndSst\ to \sFourTwEndMkrho~$^\circ$C, against \sFourTwEndData~$^\circ$C measured.
+
+\subsection{The RMS error as a measure}
+SA and SA-$\rho$ show the measured pattern, no peak at 20 and two peaks at 23~kW/m$^2$. SA-$\rho$ also halves the RMS error of the mixing length at 23~kW/m$^2$, from \sFourTrRmsTwentyThreeMl\ to \sFourTrRmsTwentyThreeSarho~K. Most of that gain is not due to the peaks, however. Without gravity, where it has none, the same model already reaches \sFourTrRmsTwentyThreeSarhoFo~K, because it is warmer than the mixing length everywhere. At 30~kW/m$^2$ it is as good without gravity (\sFourTrRmsThirtySarhoFo~K) as with it (\sFourTrRmsThirtySarho~K). A constant wall temperature equal to the mean of the data would have an error of \tConstRms~K there, less than any closure. In the cases that deteriorate the RMS error therefore says little, and the peaks are compared instead.
+
+\subsection{Comparison with the earlier study, and numerical error}
+These results agree in kind with those of Otero Rodriguez \emph{et al.}~\cite{otero}: SST does not deteriorate at 23~kW/m$^2$, SA does, and the outcome is sensitive to $Pr_t$. There are two differences. Here MK-$\rho$ deteriorates at 23~kW/m$^2$, and the SST peak at 30~kW/m$^2$ lies downstream of the measured one, not upstream. The calculations differ in the solver (theirs is elliptic), the inlet and the property tables, and which of these is responsible was not established.
+
+Refining the radial grid from 250 to 400 cells changes the MK-$\rho$ peak at 30~kW/m$^2$ by \sFourMkGrid~K and the SA-$\rho$ wall temperature by at most \tSaGrid~K. The SST peak with $Pr_t=0.9$ converges slowly: it is \tSstCells~$^\circ$C with 250, 400, 600 and 900 cells. With 2000 cells it is \tSstFine~$^\circ$C, so the 600-cell value used here is at least \tSstOver~K too high, and its agreement with the measured height carries no weight. This does not affect the conclusions, which rest on differences of 10~K and more.
+Conduction along the tube wall, which is neglected, would lower the calculated peaks by \sFourWallDropSarho\ to \sFourWallDropMkrho~K for a 2~mm steel wall (Appendix~\ref{sec:estimates}), so it does not explain the overshoot.
+
+\section{Effect of buoyancy on the shear stress and the turbulence}\label{sec:shear}
+\subsection{The mean shear stress}
+\begin{figure}[!htbp]\centering
+\includegraphics{figures/mixing_length_profiles.pdf}
+\caption{Mixing-length runs at 30~kW/m$^2$ and $x/D=100$: velocity relative to its inlet mean, shear stress, and eddy viscosity relative to the inlet viscosity. Dotted: Eq.~(\ref{eq:shear}) evaluated with the calculated density and wall shear stress.}
+\label{fig:profiles}
+\end{figure}
+The effect of buoyancy on the mean shear stress $\tau=-(\mu+\mu_t)\,\partial u/\partial r$ follows from a force balance and not from the closure. Integrate Eq.~(\ref{eq:mom}) over a cylinder of radius $r$, neglecting axial inertia, and let $\bar\rho_r$ be the mean density inside that radius:
+\begin{equation}
+\tau(r)=\frac{r}{2}\Big(-\frac{dp}{dx}-g\bar\rho_r\Big).
+\end{equation}
+The value at the wall, $\tau_w=\tau(R)$, eliminates the pressure gradient:
+\begin{equation}
+\frac{\tau(r)}{\tau_w}=\frac{r}{R}-\frac{g\,r}{2\tau_w}\big(\bar\rho_r-\bar\rho_R\big).\label{eq:shear}
+\end{equation}
+Without gravity the stress is linear in $r$. In heated upward flow the core is denser than the mean of the cross-section, so the stress falls faster away from the wall and changes sign where $\bar\rho_r-\bar\rho_R=2\tau_w/(gR)$. This needs an excess density of only \sFourDrhoRevHundred~kg/m$^3$ at $x/D=100$, while the density differs by several hundred between wall and core.
+In physical terms, the pressure gradient carries the weight of the mean column. The light fluid near the wall weighs less and is driven upward, the dense core is held back, and the velocity maximum moves from the axis to the wall region, the M-shaped profile of Fig.~\ref{fig:profiles}(a).
+In the mixing-length runs Eq.~(\ref{eq:shear}) matches the calculated stress at $x/D=100$ within 1\% of $\tau_w$ [Fig.~\ref{fig:profiles}(b)]. At $x/D=30$ it holds near the wall but is off by up to \sFourShearRelErrThirty~$\tau_w$ in the core, where the flow is still rearranging and inertia matters. In the transport-model runs the error in the core near the peaks is larger, about half of $\tau_w$.
+
+\subsection{The response of the closures}
+\begin{figure}[!htbp]\centering
+\includegraphics{figures/gravity_response.pdf}
+\caption{Response to gravity near the wall at 30~kW/m$^2$: shear stress (top) and turbulence energy $k$ (bottom) in upward flow divided by their values in the run without gravity, at the same distance from the wall. The mixing length has no $k$.}
+\label{fig:response}
+\end{figure}
+The usual explanation of deterioration in mixed convection~\cite{jackson89} is that buoyancy reduces the shear stress across the buffer layer, the production of turbulence falls with it, and the heat is no longer carried away from the wall.
+Figure~\ref{fig:response} shows which of the calculations follow this path, by comparing each run with its counterpart without gravity.
+
+With the mixing length the stress near the wall \emph{rises}. At $y/R=0.02$ it is \pTauMlTwoThirty\% of its value without gravity at $x/D=30$ and \pTauMlTwoHundred\% at $x/D=100$. The wall shear stress has increased, and the damping of this closure is scaled with the wall shear stress, so the near-wall eddy viscosity increases as well. The eddy viscosity collapses only at the velocity maximum, where $\partial u/\partial r=0$, and recovers on both sides of it [Fig.~\ref{fig:profiles}(c)].
+
+The transport models respond in the opposite direction. At $x/D=30$ and $y/R=0.02$ the stress in the SST run has fallen to \pTauSstTwoThirty\% and $k$ to \pKSstTwoThirty\%. In the MK-$\rho$ run the stress is close to zero and the turbulence is almost extinguished. Less turbulence means less stress, and less stress means less production, so the two can fall together.
+
+Further downstream, the two models differ. At $x/D=100$ both quantities are still low in MK-$\rho$ (\pTauMkTwoHundred\% and \pKMkTwoHundred\% at $y/R=0.02$), and its wall temperature stays high. In SST, $k$ has returned to its value without gravity or above it for $y/R\lesssim0.01$ but not further out, and its wall temperature has fallen back.
+The comparison suggests an explanation. By Eq.~(\ref{eq:shear}), buoyancy lowers the stress in the buffer layer, where turbulence is produced, relative to the stress at the wall. The transport models react to the local stress. The mixing length reacts to the wall stress, through its damping, and so misses the reduction.
+An alternative explanation is the memory in the turbulence equations: the transport models carry turbulence downstream, so a flow that has lost its turbulence recovers slowly. The closures differ in both respects, and a comparison of complete models cannot tell them apart. The next section separates the two.
+
+\subsection{Buoyancy and acceleration}
+The other mechanism named in the literature is the acceleration of the flow as it expands. Its parameter follows from the energy balance (Appendix~\ref{sec:estimates}),
+\begin{equation}
+K_v=\frac{\nu_b}{V_b^2}\frac{dV_b}{dx}=\frac{4}{Re_b}\,\frac{q_w\beta_b}{Gc_{p,b}},\label{eq:kv}
+\end{equation}
+with $V_b$ the bulk velocity, $\beta$ the thermal expansion coefficient and the subscript $b$ for bulk values. Turbulence is expected to collapse for $K_v\gtrsim2$--$4\times10^{-6}$~\cite{mceligot20,mceligotjackson}. Here $K_v$ does not exceed $\sFourKvMaxThirty\times10^{-7}$, more than an order of magnitude below.
+Jackson's buoyancy parameter $Bo^*$~\cite{jackson89}, by contrast, reaches \sFourBoMaxTwenty, \sFourBoMaxTwentyThree\ and $\sFourBoMaxThirty\times10^{-7}$ at 20, 23 and 30~kW/m$^2$, where significant deterioration is expected above $8\times10^{-7}$~\cite{mceligot20}.
+Both criteria come from heated gas flows. They support what the runs and the DNS without gravity show directly, that buoyancy is the cause. But $Bo^*$ exceeds its threshold at 20~kW/m$^2$ too, where nothing happens, so it does not predict the onset.
+
+\section{Two tests of the explanation}\label{sec:tests}
+\begin{figure}[!htbp]\centering
+\includegraphics{figures/tests.pdf}
+\caption{Two tests in the tube of Kim \emph{et al.} (a) SA-$\rho$ in upward flow with the convection of its turbulence variable (solid) and without it (dashed), at 23 and 30~kW/m$^2$. (b) Mixing length at 40~kW/m$^2$, damped on the wall shear stress (dashed) and on the local shear stress (solid), with gravity (thick) and without it (thin). There are no measurements at 40~kW/m$^2$.}
+\label{fig:tests}
+\end{figure}
+The first test removes this memory from a transport model. In the heated run the convection terms of the SA-$\rho$ equation are set to zero, so the eddy viscosity at each station follows from the mean flow at that station. The mean flow itself still carries the history of the velocity and the enthalpy. All else is unchanged.
+The peaks remain [Fig.~\ref{fig:tests}(a)]. At 30~kW/m$^2$ the first is \tSaNoT~$^\circ$C at $x/D=\tSaNoZ$, against \tSaFullT~$^\circ$C at \tSaFullZ\ in the complete model. At 23~kW/m$^2$ there are still two peaks, and at 20~kW/m$^2$ still none. With convection reduced to 10\%, MK-$\rho$ and SST also keep their peaks at 30~kW/m$^2$, at \tMkTenT\ and \tSstTenT~$^\circ$C, while SA-$\rho$ has none without gravity.
+The convection of the turbulence variable is therefore not needed for deterioration in this model. Reducing it does change the position and the height of the peaks, for SST considerably.
+
+The second test gives the mixing length what it lacks. In the damping factor the wall shear stress is replaced by the local one, so that $y^*=y\sqrt{|\tau|\rho}/\mu$ with $\tau=-(\mu+\mu_t)\,\partial u/\partial r$ at the same point. No constant is changed and no equation is added.
+With constant properties the two forms are nearly equivalent, because the stress near the wall is then close to $\tau_w$. The modified closure has friction factors \n{\tLocFrMin}\% to \n{\tLocFrMax}\% off the DNS for $Re_b\ge17\,000$, against \n{\sFourFrMlMin}\% to \n{\sFourFrMlMax}\% before.
+
+In heated upward flow the two differ. The modified mixing length still has no peak at 20, 23 and 30~kW/m$^2$, but at 30 it is now \tLocWarmer~K warmer at the end of the tube than without gravity, where the original is \tWallCooler~K cooler.
+At 35~kW/m$^2$ it has a shallow maximum of \tLocWeakT~$^\circ$C far downstream, with a fall of \tLocWeakFall~K. At 40~kW/m$^2$ it deteriorates clearly [Fig.~\ref{fig:tests}(b)], with a peak of \tLocT~$^\circ$C at $x/D=\tLocZ$ followed by a fall of \tLocFall~K. Without gravity neither form has a peak at any heat flux up to 50~kW/m$^2$, and at 35 and 40~kW/m$^2$ the original form has none with gravity either. With 800 instead of 400 cells the peak is \tLocFineT~$^\circ$C. The threshold lies above that of the experiment, so this is not a better model of it.
+
+Together the tests support the first explanation. A closure can deteriorate without a transport equation for the turbulence, and a response to the local shear stress, which buoyancy reduces relative to the wall shear stress, is enough to bring this about at 40~kW/m$^2$.
+It is not strictly necessary. At 50~kW/m$^2$ the original mixing length also shows a small peak, with a fall of \tWallFifty~K against \tLocFifty~K with the local damping. The response to the local stress lowers the heat flux at which deterioration begins and makes it stronger.
+The tests concern these closures. They do not prove that the experiment follows the same path, since no turbulence was measured there, but the path is the one usually proposed for mixed convection~\cite{jackson89}. Table~\ref{tab:tests} in Appendix~\ref{sec:models} lists all the runs.
+
+\section{The same closures on two other cases}\label{sec:other}
+\begin{figure}[!htbp]\centering
+\includegraphics{figures/other_cases.pdf}
+\caption{Wall temperature in the two cases that were not used to choose the closures, upward flow, $Pr_t=0.9$. Circles: DNS of He~\cite{he21} (read to about $\pm0.2$~K) and the experiment of Kline as plotted by Sears~\cite{sears} (within about 1.6~K beside the peaks).}
+\label{fig:other}
+\end{figure}
+\begin{table}[!htbp]\centering\renewcommand{\baselinestretch}{1.1}\small
+\caption{The two other cases: RMS error of the wall temperature in K, and peaks in $^\circ$C at $x/D$.}
+\label{tab:other}
+\begin{tabular}{lccccc}\toprule
+& \multicolumn{2}{c}{DNS, upward} & DNS, no gravity & \multicolumn{2}{c}{Experiment, 8~mm tube}\\
+Closure & RMS & peaks & RMS & RMS & peaks\\\midrule
+\input{stage4_independent_table.tex}
+\end{tabular}
+\end{table}
+The closures were run without any change on the DNS of He~\cite{he21} and on the experiment of Kline in an 8~mm tube~\cite{sears} (Fig.~\ref{fig:other} and Table~\ref{tab:other}). Earlier studies have used some of these data to assess other models~\cite{du20grav}; here they played no part in the choice of the closures.
+
+No closure predicts the peaks. In the DNS case every transport model gives a peak in upward flow, as it should, but \tDnsExMin\ to \tDnsExMax~K too hot. In the 8~mm tube the measured wall temperature falls by more than 20~K after each of two sharp peaks. MK-$\rho$ and SST show neither, so their moderate RMS errors are not a success. SA and SA-$\rho$ show one, far below the measurement.
+The RMS error ranks the closures differently in each case. SA-$\rho$ is among the best at 23 and 30~kW/m$^2$ in the first experiment and worse than the mixing length in the DNS case. MK-$\rho$, some of whose variants deteriorate at 20~kW/m$^2$ where the experiment does not, has the smallest error in the DNS case.
+
+The DNS case needs a reservation. At its Reynolds number most of the closures already overpredict the heat transfer at constant properties (Sec.~\ref{sec:const}). That error alone would make the calculated wall too cold, so it does not explain the overpredicted peaks, but it limits what this case says about Reynolds numbers near $3\times10^4$.
+One weakness common to all runs can be named. In the DNS the turbulent Prandtl number near the wall falls below 0.7 from $x/D\approx12$~\cite{he21}, whereas the calculations use 0.9 everywhere. How much of the error this causes was not determined.
+
+\section{Discussion}\label{sec:scope}
+The results answer the two questions of this paper in different ways. What a calculation needs is comparatively clear from these runs. Besides real-fluid properties and buoyancy, it is the response of the near-wall turbulence to the local shear stress that matters most. A transport model has this response by construction. A mixing length damped on the wall stress lacks it, and shows no deterioration up to 40~kW/m$^2$; the same mixing length damped on the local stress does.
+Whether the result can be trusted is a separate matter, and for every closure tried the answer is no. The onset, the position and the height of the peaks change with choices that the models leave open, and no closure predicts the peaks of all three cases.
+
+Two practical points follow. The first concerns how closures are tested. A comparison limited to a case that deteriorates rewards any model that deteriorates, at the right place by accident if not by physics. The case at 20~kW/m$^2$ and the runs without gravity were more informative than the fit at 30~kW/m$^2$.
+The second concerns the measure. An RMS error does not distinguish a model with the right peaks from one that is merely warmer.
+
+The conclusions hold within limits. They concern upward flow in smooth, uniformly heated tubes at pressures 8--16\% above critical, and closures that use an eddy viscosity and an eddy diffusivity. The flow is fully turbulent at the inlet and does not reverse. Axial diffusion, viscous heating and conduction in the tube wall are neglected.
+The data were read from figures, the unheated length of the experiment of Kim \emph{et al.}\ is not documented in the source used, and its measurement uncertainty is not given there. An error of a few kelvin, or of a few diameters in position, therefore cannot be excluded on the experimental side; the disagreements discussed here are larger.
+
+\section{Conclusions}\label{sec:end}
+A marching calculation of heated upward flow of CO$_2$ at supercritical pressure was used to find out what a closure needs before it shows heat-transfer deterioration, and how far it can then be trusted.
+
+With real-fluid properties, buoyancy and a conventional mixing length, the wall temperature is within \sFourMaxErrTwentyUpward~K of the experiment at 20~kW/m$^2$, where heat transfer does not deteriorate. The deterioration measured at 23 and 30~kW/m$^2$ is not reproduced. Three turbulence models with transport equations do produce a wall-temperature peak at 30~kW/m$^2$, and at the heat fluxes of the experiment they do so only with gravity.
+
+The convection of turbulence that a transport equation adds is not the essential difference. A one-equation model keeps its peaks when the convection of its turbulence variable is removed. At 40~kW/m$^2$, with gravity, a mixing length deteriorates when its damping uses the local shear stress, and does not when it uses the wall shear stress.
+Buoyancy lowers the stress in the buffer layer relative to the stress at the wall. In these runs a closure that responds to that reduction deteriorates at a lower heat flux and more strongly. Without the response only a small peak was found, at 50~kW/m$^2$.
+
+The peaks are not predicted. Their height, their position and the heat flux at which they first appear depend on the turbulent Prandtl number and on the density correction, and no closure reproduces the peaks of the main experiment, the DNS and the second experiment.
+Closures for this flow should therefore be judged on several cases together, including one that does not deteriorate, and on the turbulence itself as well as the wall temperature. The latter requires DNS at the Reynolds numbers of the experiments.
+
+\section*{Code availability}
+The solvers, the case inputs, the checks and the scripts that produce every number and figure of this paper are available at \codeurl.

@@ -1,0 +1,15 @@
+build/
+build-local/
+.venv/
+__pycache__/
+*.pyc
+results/*
+!results/final
+*.aux
+*.log
+*.out
+*.toc
+*Notes.bib
+*.bbl
+*.blg
+report_final/

@@ -1,0 +1,23 @@
+# He, PhD thesis, Sheffield 2021, DNS of CO2, case B (no gravity). 8.57 MPa, T_in 301.15 K, D 2.0 mm, u0 0.220 m/s (G 167 kg/m2s derived), q 30.87 kW/m2.
+# Read off Fig. 4.2a/4.10; about +-0.2 K; peaks, end values and case definition re-checked against the source.
+z_over_d,T_wall_c
+1,41.65
+2,43.55
+3,44.45
+5,46.05
+8,48.85
+10,50.45
+12,52.25
+14,53.85
+16,55.55
+18,56.95
+20,58.25
+22,59.65
+24,60.85
+26,61.95
+28,62.95
+30,63.95
+32,64.65
+34,65.25
+36,65.85
+38,66.45

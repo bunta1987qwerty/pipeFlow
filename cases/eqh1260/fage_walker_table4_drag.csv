@@ -1,0 +1,7 @@
+# Fage & Walker, ARC R&M 2165 (1948), Table 4, PDF p.15 (printed p.14): EQH 1260, c=42 in, 0 deg, NPL 9 ft x 7 ft tunnel.
+# Model of infinite span. Transcribed 2026-12-14; all values re-checked against the PDF text layer.
+re_chord,cd_tunnel,cd_wall_corrected
+1070000,0.00582,0.00573
+2130000,0.00367,0.00361
+3200000,0.00377,0.00371
+4260000,0.00536,0.00527
