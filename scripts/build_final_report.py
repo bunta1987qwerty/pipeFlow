@@ -20,7 +20,7 @@ FIELDS = [("x_over_c", "$x/c$"), ("s_over_c", "$s/c$"), ("ue_over_uinf", "$U_e/U
 
 def fmt(v):
     x = float(v)
-    return f"{x:.5g}" if math.isfinite(x) else "--"
+    return f"{x:.4g}" if math.isfinite(x) else "--"
 
 def sampled(name, step=0.02):
     lam = rows(R / f"{name}.csv"); tur = rows(R / f"{name}.csv.turbulent.csv")

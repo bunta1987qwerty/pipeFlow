@@ -31,6 +31,6 @@ done
 $PY scripts/build_final_report.py > results/rebuild_listings.log 2>&1 || { echo "listings/tables: FAILED (see results/rebuild_listings.log)"; rc=1; }   # printed code and tables
 if command -v pdflatex > /dev/null; then $PY scripts/build_papers.py airfoil pipe --pdf || rc=1; else echo "pdflatex not found: the papers were not rebuilt"; fi
 echo "--- report values changed since the last commit ([-old-]{+new+}):"
-git --no-pager diff --word-diff=plain -U0 -- report_final/key_values.tex 'report_final/stage*_values.tex' 'report_final/stage4_*_table.tex' 'papers/pipe/*.tex' \
+git --no-pager diff --word-diff=plain -U0 -- report_final/key_values.tex 'report_final/stage*_values.tex' 'report_final/stage4_*_table.tex' 'papers/airfoil/*.tex' 'papers/pipe/*.tex' \
     | grep -E '\[-|\{\+' || echo "none"
 exit $rc

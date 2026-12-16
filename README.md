@@ -54,7 +54,7 @@ A run with a station that did not converge ends with exit status 2.
     scripts/rebuild_all.sh                                  # all cases, checks, figures and the numbers quoted in the text
     python3 scripts/build_papers.py airfoil pipe --pdf      # the two papers (needs a LaTeX installation with REVTeX 4.2)
 
-The rectangular ducts take most of the time. Every computed number in the text is a macro written by the `scripts/plot_*.py`
+It takes about half an hour on four cores; the rectangular ducts take most of it. Every computed number in the text is a macro written by the `scripts/plot_*.py`
 scripts from the results. XFOIL (set `XFOIL=/path/to/xfoil`) and SU2 are needed only to regenerate the reference
 calculations stored in `cases/naca2412/`.
 
