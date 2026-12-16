@@ -8,16 +8,21 @@
 //   Drag:         Squire-Young from the two trailing-edge (or H12 = 2) states
 // What was missing (Sec. "Beyond the course methods"):
 //   --restart mayle|horton   gives the laminar separation bubble a length (Mayle), or also a momentum-thickness rise (Horton)
-//   viscous-inviscid interaction enters through the edge velocity: give a UPPER.csv from XFOIL or SU2 instead of the measured one
+//   --shape SHAPE.csv        calculates the outer flow too, and lets the boundary layer act on it: the idea of XFOIL (M. Drela, 1989),
+//                            which the course calculation lacks. Written anew from published equations (see that section); XFOIL's source is not used.
 //
 // Build:  g++ -std=c++17 -O2 -o ibl_airfoil ibl_airfoil.cpp
 // Usage:  ibl_airfoil UPPER.csv LOWER.csv RE_CHORD [--trip X_OVER_C] [--transition cs|ags] [--tu PERCENT]
 //                     [--restart separation|mayle|horton] [--out PREFIX]
+//         ibl_airfoil --shape SHAPE.csv RE_CHORD --alpha DEGREES | --cl CL [--panels PER_SIDE] [--interaction on|off] [the options above]
+//         ibl_airfoil --check        compares the parts with exact solutions
 //   Each edge CSV has a header line, then columns x/c, s/c (from the stagnation point), Ue/Uinf.
 //   For a symmetric section at zero incidence, give the same file twice.
-//   Writes PREFIX_upper.csv and PREFIX_lower.csv (all stations) and prints events and the drag.
+//   SHAPE.csv: a header line, then x/c, y/c from the upper trailing edge over the nose to the lower trailing edge.
+//   Writes PREFIX_upper.csv and PREFIX_lower.csv (all stations; with --shape also PREFIX_wake.csv and PREFIX_cp.csv) and prints events and the drag.
 #include <algorithm>
 #include <cmath>
+#include <complex>
 #include <cstdio>
 #include <fstream>
 #include <functional>
@@ -154,18 +159,20 @@ std::vector<Station> thwaites(const std::vector<Edge>& e, double re,
 // H1 = 3.0445 + 0.8702 (H-1.1)^-1.2721 ;  cf = 0.246 10^(-0.678 H) Re_theta^-0.268
 double H1_of_H(double h) { return 3.0445 + 0.8702/std::pow(h - 1.1, 1.2721); }
 double H_of_H1(double h1) { return 1.1 + std::pow(0.8702/(h1 - 3.0445), 1/1.2721); }
+double ludwieg_tillmann(double h, double re_theta) { return 0.246*std::pow(10.0, -0.678*h)*std::pow(re_theta, -0.268); }
+double entrainment(double h1) { return 0.0306/std::pow(h1 - 3, 0.6169); }
 
 std::vector<Station> head(const std::vector<Edge>& e, double re, double theta0, double h0 = 1.4, double h_sep = 2.0) {
     struct S { double theta, w; };                     // w = Ue theta H1
     auto observe = [re](const Edge& p, S s) {
         double h = H_of_H1(s.w/(p.u*s.theta));
-        double cf = 0.246*std::pow(10.0, -0.678*h)*std::pow(re*p.u*s.theta, -0.268);
+        double cf = ludwieg_tillmann(h, re*p.u*s.theta);
         return Station{p, s.theta, NaN, h, cf, true};
     };
     auto rhs = [&](const Edge& p, S s, double dudx) {
         Station o = observe(p, s);
         double h1 = s.w/(p.u*s.theta);
-        return S{o.cf/2 - (o.h12 + 2)*s.theta*dudx/p.u, p.u*0.0306/std::pow(h1 - 3, 0.6169)};
+        return S{o.cf/2 - (o.h12 + 2)*s.theta*dudx/p.u, p.u*entrainment(h1)};
     };
     S s{theta0, e.front().u*theta0*H1_of_H(h0)};
     std::vector<Station> out{observe(e.front(), s)};
@@ -263,9 +270,13 @@ Thickness thickness(const Station& p) {
 }
 
 // ---------------------------------------------------------------- one surface
+struct Options { std::optional<double> trip; bool ags = false; double tu = NaN; std::string restart = "separation", interaction = "on"; };
 struct Surface { std::vector<Station> st; std::string events; };
+// Laminar layer up to the start of the turbulent one, and that start: position s and momentum thickness (s is NaN if the layer stays laminar).
+struct Front { std::vector<Station> lam; std::string events; double s = NaN, theta = NaN; std::optional<Edge> exact; };
 
-Surface march(const std::vector<Edge>& e, double re, std::optional<double> trip_x, bool ags, double tu, const std::string& restart) {
+Front laminar_part(const std::vector<Edge>& e, double re, const Options& opt) {
+    const std::optional<double> trip_x = opt.trip; const bool ags = opt.ags; const double tu = opt.tu; const std::string& restart = opt.restart;
     auto criterion = [&](const Station& p) {
         if (!std::isfinite(p.h12) || p.e.s <= 0) return -1.0;
         return ags ? abu_ghannam_shaw(p, re, tu) : cebeci_smith(p, re);
@@ -282,7 +293,7 @@ Surface march(const std::vector<Edge>& e, double re, std::optional<double> trip_
     auto lam = thwaites(e, re, criterion, trip_s);
     if (lam.empty()) throw std::runtime_error("no laminar station could be computed");
     char buf[256];
-    Surface out;
+    Front out;
     // Natural transition: first crossing of the criterion, located by bisection between stations.
     std::optional<Station> onset; std::string kind;
     for (std::size_t i = 0; i < lam.size(); ++i) {
@@ -306,11 +317,10 @@ Surface march(const std::vector<Edge>& e, double re, std::optional<double> trip_
             if (!onset || ev.e.s < onset->e.s) { onset = ev; kind = "forced_trip"; }
         }
     }
-    std::vector<Station> turb;
     if (onset) {
         while (!lam.empty() && lam.back().e.s >= onset->e.s) lam.pop_back();
         lam.push_back(*onset);
-        turb = head(downstream_from(e, onset->e.s, &onset->e), re, onset->theta);
+        out.s = onset->e.s; out.theta = onset->theta; out.exact = onset->e;
         std::snprintf(buf, sizeof buf, "transition=%s x_over_c=%.6g", kind.c_str(), onset->e.x);
         out.events = buf;
         if (kind == "abu_ghannam_shaw") {                   // end of transition, their eq. 17 with its limit for low Tu; reported only
@@ -325,15 +335,24 @@ Surface march(const std::vector<Edge>& e, double re, std::optional<double> trip_
         if (restart == "mayle") s0 = mayle(sep, re, 700);
         if (restart == "horton") std::tie(s0, theta0) = horton(e, sep, mayle(sep, re, 300));
         if (restart != "separation" && trip_s && *trip_s > sep.e.s && *trip_s < s0) throw std::runtime_error("trip inside the separation bubble");
-        turb = head(downstream_from(e, s0), re, theta0);
-        std::snprintf(buf, sizeof buf, "laminar_separation x_over_c=%.6g (turbulent from x_over_c=%.6g, theta_over_c=%.6g)", sep.e.x, turb.front().e.x, theta0);
+        out.s = s0; out.theta = theta0;
+        std::snprintf(buf, sizeof buf, "laminar_separation x_over_c=%.6g (turbulent from x_over_c=%.6g, theta_over_c=%.6g)", sep.e.x, downstream_from(e, s0).front().x, theta0);
         out.events = buf;
     } else out.events = "laminar to the end of the data";
+    out.lam = lam;
+    return out;
+}
+
+Surface march(const std::vector<Edge>& e, double re, const Options& opt) {
+    Front f = laminar_part(e, re, opt); char buf[128];
+    std::vector<Station> turb;
+    if (std::isfinite(f.s)) turb = head(downstream_from(e, f.s, f.exact ? &*f.exact : nullptr), re, f.theta);
+    Surface out{f.lam, f.events};
     if (!turb.empty() && turb.back().h12 >= 2.0) {
         std::snprintf(buf, sizeof buf, "; turbulent_separation(H12=2) x_over_c=%.6g", turb.back().e.x);
         out.events += buf;
     }
-    out.st = lam; out.st.insert(out.st.end(), turb.begin(), turb.end());
+    out.st.insert(out.st.end(), turb.begin(), turb.end());
     for (const auto& p : out.st) if (!std::isfinite(p.theta) || p.theta <= 0 || (p.turbulent && !std::isfinite(p.h12)))
         throw std::runtime_error("the march failed (theta or H12 not finite)");
     return out;
@@ -343,6 +362,250 @@ Surface march(const std::vector<Edge>& e, double re, std::optional<double> trip_
 double squire_young(const Surface& s) {
     const Station& p = s.st.back();
     return 2*p.theta*std::pow(p.e.u, (p.h12 + 5)/2);
+}
+
+// ---------------------------------------------------------------- viscous-inviscid interaction (beyond the course)
+// The idea is the one that makes XFOIL work (Drela 1989), with a simpler panel method and iteration: the displacement thickness acts on the
+// outer flow as a source distribution d(Ue delta*)/ds on the surface and in the wake, and the edge velocity and the layer are solved together.
+// Outer flow: panels with constant source strength and one common vortex strength (Hess & Smith); Kutta condition at the trailing edge.
+// At each station the layer and its own effect on Ue are solved together, the rest of Ue comes from the last sweep (quasi-simultaneous, Veldman 1981).
+// Boundary layer: the methods above, unchanged. XFOIL's own closures and its e^n transition method are not used.
+const double PI = 3.14159265358979323846;
+struct Point { double x, y; };
+struct Panel { Point a, mid; double len, c, s; };            // start, midpoint, length, direction (cos, sin)
+using Matrix = std::vector<std::vector<double>>;
+
+Panel make_panel(Point a, Point b) {
+    double l = std::hypot(b.x - a.x, b.y - a.y);
+    return {a, {(a.x + b.x)/2, (a.y + b.y)/2}, l, (b.x - a.x)/l, (b.y - a.y)/l};
+}
+// Velocity at p due to a panel of unit source strength. A vortex panel gives the same vector turned by 90 degrees: (u, v) -> (v, -u), clockwise positive.
+Point source_velocity(const Panel& q, Point p, bool own_midpoint) {
+    double u = 0, v = 0.5;                                    // at its own midpoint, on the outer (left) side
+    if (!own_midpoint) {
+        double X = (p.x - q.a.x)*q.c + (p.y - q.a.y)*q.s, Y = (p.y - q.a.y)*q.c - (p.x - q.a.x)*q.s;
+        u = std::log((X*X + Y*Y)/((X - q.len)*(X - q.len) + Y*Y))/(4*PI);
+        v = (std::atan2(Y, X - q.len) - std::atan2(Y, X))/(2*PI);
+    }
+    return {u*q.c - v*q.s, u*q.s + v*q.c};
+}
+void solve(Matrix A, Matrix& B) {                             // A X = B by Gaussian elimination with partial pivoting; X replaces B
+    const std::size_t n = A.size(), m = B[0].size();
+    for (std::size_t k = 0; k < n; ++k) {
+        std::size_t p = k;
+        for (std::size_t i = k + 1; i < n; ++i) if (std::abs(A[i][k]) > std::abs(A[p][k])) p = i;
+        std::swap(A[k], A[p]); std::swap(B[k], B[p]);
+        for (std::size_t i = k + 1; i < n; ++i) {
+            double f = A[i][k]/A[k][k];
+            for (std::size_t j = k; j < n; ++j) A[i][j] -= f*A[k][j];
+            for (std::size_t j = 0; j < m; ++j) B[i][j] -= f*B[k][j];
+        }
+    }
+    for (std::size_t k = n; k-- > 0;) {
+        for (std::size_t i = k + 1; i < n; ++i) for (std::size_t j = 0; j < m; ++j) B[k][j] -= A[k][i]*B[i][j];
+        for (std::size_t j = 0; j < m; ++j) B[k][j] /= A[k][k];
+    }
+}
+
+// Outer flow about the body at incidence alpha: tangential velocity at the midpoint of every body and wake panel, q = q0 + P * sigma,
+// where sigma is the blowing velocity (body) or source strength (wake) that stands for the boundary layer.
+struct OuterFlow { std::vector<Panel> panels; int body = 0; std::vector<double> q0; Matrix P; };
+
+OuterFlow outer_flow(const std::vector<Point>& nodes, double alpha, int n_wake, double wake_length) {
+    OuterFlow f; const int n = static_cast<int>(nodes.size()) - 1, M = n + n_wake; f.body = n;
+    auto& W = f.panels; const double ca = std::cos(alpha), sa = std::sin(alpha);
+    for (int i = 0; i < n; ++i) W.push_back(make_panel(nodes[i], nodes[i+1]));        // lower trailing edge - nose - upper trailing edge
+    auto along = [](const Panel& q, Point v) { return v.x*q.c + v.y*q.s; };
+    auto normal = [](const Panel& q, Point v) { return v.y*q.c - v.x*q.s; };
+    Matrix A(n + 1, std::vector<double>(n + 1)), T = A;                                // unknowns: n source strengths and the vortex strength
+    for (int i = 0; i < n; ++i) for (int j = 0; j < n; ++j) {
+        Point v = source_velocity(W[j], W[i].mid, i == j);
+        A[i][j] = normal(W[i], v); A[i][n] -= along(W[i], v);
+        T[i][j] = along(W[i], v);  T[i][n] += normal(W[i], v);
+    }
+    for (int j = 0; j <= n; ++j) A[n][j] = T[0][j] + T[n-1][j];                        // Kutta: equal speeds on the two trailing-edge panels
+    const Point free{ca, sa};
+    std::vector<double> b(n + 1);
+    for (int i = 0; i < n; ++i) b[i] = -normal(W[i], free);
+    b[n] = -along(W[0], free) - along(W[n-1], free);
+    Matrix X(n + 1, std::vector<double>(1)); for (int i = 0; i <= n; ++i) X[i][0] = b[i];
+    solve(A, X);
+    auto velocity = [&](Point p) {
+        Point v = free;
+        for (int j = 0; j < n; ++j) { Point w = source_velocity(W[j], p, false);
+            v.x += X[j][0]*w.x + X[n][0]*w.y; v.y += X[j][0]*w.y - X[n][0]*w.x; }
+        return v;
+    };
+    // Wake: along the streamline from the trailing edge, panels growing geometrically from the size of the last body panel.
+    double h = W[n-1].len, lo = 1, hi = 3;
+    for (int k = 0; k < 60; ++k) { double r = (lo + hi)/2; (h*(std::pow(r, n_wake) - 1)/(r - 1) < wake_length ? lo : hi) = r; }
+    Point p{(nodes[0].x + nodes[n].x)/2, (nodes[0].y + nodes[n].y)/2}, dir{W[n-1].c - W[0].c, W[n-1].s - W[0].s};   // starts along the bisector
+    for (int k = 0; k < n_wake; ++k) {
+        auto ahead = [&](Point d) { double l = std::hypot(d.x, d.y); return Point{p.x + h*d.x/l, p.y + h*d.y/l}; };
+        Point e = ahead(dir);
+        if (k) e = ahead(velocity({(p.x + e.x)/2, (p.y + e.y)/2}));
+        W.push_back(make_panel(p, e)); p = e; dir = velocity(p); h *= hi;
+    }
+    // Response to the free stream (column 0) and to unit blowing or wake source on each panel.
+    Matrix R(n + 1, std::vector<double>(M + 1)), TW(M, std::vector<double>(M + 1));
+    for (int i = 0; i <= n; ++i) { R[i][0] = b[i]; if (i < n) R[i][1+i] = 1; }
+    for (int k = n; k < M; ++k) {
+        for (int i = 0; i < M; ++i) { if (i == k) continue; Point v = source_velocity(W[k], W[i].mid, false);
+            TW[i][1+k] = along(W[i], v); if (i < n) R[i][1+k] = -normal(W[i], v); }
+        R[n][1+k] = -TW[0][1+k] - TW[n-1][1+k];
+    }
+    solve(A, R);
+    f.q0.assign(M, 0); f.P.assign(M, std::vector<double>(M));
+    for (int i = 0; i < M; ++i) {
+        std::vector<double> t(n + 1);
+        if (i < n) t = T[i];
+        else for (int j = 0; j < n; ++j) { Point v = source_velocity(W[j], W[i].mid, false); t[j] = along(W[i], v); t[n] += normal(W[i], v); }
+        std::vector<double> row = TW[i]; row[0] = along(W[i], free);
+        for (int j = 0; j <= n; ++j) for (int k = 0; k <= M; ++k) row[k] += t[j]*R[j][k];
+        f.q0[i] = row[0]; std::copy(row.begin() + 1, row.end(), f.P[i].begin());
+    }
+    return f;
+}
+
+struct Coupled { Surface upper, lower; std::vector<Station> wake; std::vector<double> x, y, cp; double alpha = 0, cl = 0, cl_inviscid = 0, cd = 0, change = 0; int sweeps = 0; };
+
+Coupled interact(const std::vector<Point>& nodes, double alpha, double re, const Options& opt, int max_sweeps = 400) {
+    const int n_wake = 40; const double tolerance = 1e-6, ds_max = 0.0005, h_max = 6;
+    const OuterFlow f = outer_flow(nodes, alpha, n_wake, 1.0); const auto& W = f.panels; const int n = f.body, M = n + n_wake;
+    auto gap = [&](int i, int j) { return (W[i].len + W[j].len)/2; };
+    auto lift = [&](const std::vector<double>& q) { double fx = 0, fy = 0;
+        for (int i = 0; i < n; ++i) { double cp = 1 - q[i]*q[i]; fx += cp*W[i].s*W[i].len; fy -= cp*W[i].c*W[i].len; }
+        return fy*std::cos(alpha) - fx*std::sin(alpha); };
+    std::vector<double> q = f.q0, m(M, 0.0); std::vector<Station> st(M); Coupled out; out.alpha = alpha; out.cl_inviscid = lift(q);
+    for (int i = 0; i < n; ++i) { out.x.push_back(W[i].mid.x); out.y.push_back(W[i].mid.y); }
+    auto surface_edges = [&](int k, int g) {                                           // upper (k = 0) or lower (k = 1) edge velocity from the stagnation point between panels g and g+1
+        double f0 = -q[g]/(q[g+1] - q[g]), s = (k ? f0 : 1 - f0)*gap(g, g+1);
+        std::vector<Edge> e{{W[g].mid.x + f0*(W[g+1].mid.x - W[g].mid.x), 0, 0}};
+        for (int i = k ? g : g + 1; i >= 0 && i < n; i += k ? -1 : 1) { e.push_back({W[i].mid.x, s, std::max(1e-3, std::abs(q[i]))}); int j = i + (k ? -1 : 1); if (j >= 0 && j < n) s += gap(i, j); }
+        return e;
+    };
+    auto stagnation = [&] { for (int i = 2; i + 3 < n; ++i) if (q[i] < 0 && q[i+1] >= 0) return i; throw std::runtime_error("no front stagnation point found"); };
+    if (opt.interaction == "off") {                                                    // the layer in the potential flow, without any effect on it
+        int g = stagnation(); out.upper = march(refine(surface_edges(0, g), ds_max), re, opt); out.lower = march(refine(surface_edges(1, g), ds_max), re, opt);
+        out.cl = out.cl_inviscid; out.cd = squire_young(out.upper) + squire_young(out.lower);
+        for (int i = 0; i < n; ++i) out.cp.push_back(1 - q[i]*q[i]);
+        return out;
+    }
+    Matrix D; int stag = -1; std::vector<int> side[2];                                 // upper and lower panels, from the stagnation point
+    Front front[2]; int at_limit = 0;                                                   // stations of the last sweep at which the coupled equations were not met
+    for (out.sweeps = 1; out.sweeps <= max_sweeps; ++out.sweeps) {
+        const int g = stagnation();
+        auto sign = [&](int i) { return i <= g ? -1.0 : 1.0; };
+        if (g != stag) {                                                               // Ue = sign*q0 + D m, with m = Ue delta* at the panel midpoints
+            stag = g; side[0].clear(); side[1].clear();
+            for (int i = g + 1; i < n; ++i) side[0].push_back(i);
+            for (int i = g; i >= 0; --i) side[1].push_back(i);
+            Matrix S(M, std::vector<double>(M));                                       // sigma = S m: difference of m between the two ends of a panel
+            for (const auto& id : side) { const int last = static_cast<int>(id.size()) - 1;
+                for (int e = 0; e <= last; ++e) {                                      // end e lies between panels e and e+1 of this side; m = 0 at the stagnation point
+                    int i = id[e], j = e < last ? id[e+1] : id[e-1];
+                    double wj = e < last ? W[i].len/(W[i].len + W[j].len) : -0.5*W[i].len/gap(i, j), wi = 1 - wj;   // interpolated; extrapolated at the trailing edge
+                    S[i][i] += wi/W[i].len; S[i][j] += wj/W[i].len;
+                    int k = e < last ? j : n;                                          // the two surfaces join in the first wake panel
+                    S[k][i] -= wi/W[k].len; S[k][j] -= wj/W[k].len;
+                } }
+            for (int k = n; k < M; ++k) {
+                if (k + 1 == M) { S[k][k] += 1/W[k].len; continue; }
+                double wj = W[k].len/(W[k].len + W[k+1].len);
+                S[k][k] += (1 - wj)/W[k].len; S[k][k+1] += wj/W[k].len; S[k+1][k] -= (1 - wj)/W[k+1].len; S[k+1][k+1] -= wj/W[k+1].len;
+            }
+            D.assign(M, std::vector<double>(M));
+            for (int i = 0; i < M; ++i) for (int k = 0; k < M; ++k) for (int j = 0; j < M; ++j) if (S[k][j] != 0) D[i][j] += sign(i)*f.P[i][k]*S[k][j];
+        }
+        if (out.sweeps == 1) {                                                         // first guess: turbulent flat plate, constant in the wake
+            for (const auto& id : side) { double s = 0; for (int i : id) { s += W[i].len; m[i] = 0.046*s*std::pow(re*s, -0.2); } for (int k = n; k < M; ++k) m[k] += m[id.back()]; }
+            for (int i = 0; i < M; ++i) { double v = sign(i)*f.q0[i]; for (int j = 0; j < M; ++j) v += D[i][j]*m[j]; if (i < n) q[i] = sign(i)*v; }
+        }
+        // One turbulent step of Head's method from state a to s1 with edge velocity u1; false if the closure has no solution there.
+        struct State { double s, u, theta, w; };                                       // w = Ue theta H1
+        auto rhs = [&](double theta, double w, double u, double dudx, bool wake) {     // in the wake: no friction, entrainment from both sides
+            double h1 = w/(u*theta), h = H_of_H1(h1), cf = wake ? 0 : ludwieg_tillmann(h, re*u*theta);
+            return std::pair<double, double>{cf/2 - (h + 2)*theta*dudx/u, (wake ? 2 : 1)*u*entrainment(h1)};
+        };
+        auto step = [&](const State& a, double s1, double u1, bool wake) -> std::optional<State> {
+            int k = static_cast<int>(std::ceil(std::max((s1 - a.s)/ds_max, 20*std::abs(std::log(u1/a.u))))); double ds = (s1 - a.s)/k, du = (u1 - a.u)/(s1 - a.s); State b = a;
+            for (int j = 0; j < k; ++j) {
+                double u = a.u + j*ds*du;
+                auto k1 = rhs(b.theta, b.w, u, du, wake);
+                auto k2 = rhs(b.theta + ds/2*k1.first, b.w + ds/2*k1.second, u + ds/2*du, du, wake);
+                auto k3 = rhs(b.theta + ds/2*k2.first, b.w + ds/2*k2.second, u + ds/2*du, du, wake);
+                auto k4 = rhs(b.theta + ds*k3.first, b.w + ds*k3.second, u + ds*du, du, wake);
+                b.theta += ds*(k1.first + 2*k2.first + 2*k3.first + k4.first)/6; b.w += ds*(k1.second + 2*k2.second + 2*k3.second + k4.second)/6;
+                if (!(b.theta > 0) || !(b.w/((u + ds*du)*b.theta) > H1_of_H(h_max))) return std::nullopt;
+            }
+            b.s = s1; b.u = u1; return b;
+        };
+        auto shape = [](const State& a) { return H_of_H1(a.w/(a.u*a.theta)); };
+        // The layer and the outer flow at panel i, solved together: Ue = (rest of the outer flow) + D_ii Ue delta*(Ue).
+        auto advance = [&](State& a, int i, double s1, bool wake) {
+            double rest = sign(i)*f.q0[i]; for (int j = 0; j < M; ++j) if (j != i) rest += D[i][j]*m[j];
+            const double top = 2*a.u + 0.5; double lo = 0.5*a.u, hi = top; std::optional<State> b; bool valid_below = false;   // bisection; a root needs a valid state on each side of it
+            for (int k = 0; k < 45; ++k) { double u = (lo + hi)/2; b = step(a, s1, u, wake);
+                bool low = !b || u - rest - D[i][i]*b->u*b->theta*shape(*b) < 0; (low ? lo : hi) = u; if (low) valid_below = b.has_value(); }
+            at_limit += !valid_below || hi == top; b = step(a, s1, hi, wake); if (!b) throw std::runtime_error("no solution of the coupled equations at x/c = " + std::to_string(W[i].mid.x));
+            a = *b; double h = shape(a); m[i] = a.u*a.theta*h;
+            st[i] = {{W[i].mid.x, s1, a.u}, a.theta, NaN, h, wake ? 0 : ludwieg_tillmann(h, re*a.u*a.theta), true};
+        };
+        at_limit = 0; State te[2];
+        for (int k = 0; k < 2; ++k) {
+            const std::vector<Edge> e = surface_edges(k, g);
+            const auto fine = refine(e, ds_max); front[k] = laminar_part(fine, re, opt); const Front& L = front[k];
+            if (!std::isfinite(L.s)) throw std::runtime_error("the layer stays laminar to the trailing edge; give a trip");
+            const Edge start = L.exact ? *L.exact : downstream_from(fine, L.s).front(); State a{start.s, start.u, L.theta, start.u*L.theta*H1_of_H(1.4)};
+            std::size_t c = 0;
+            for (std::size_t j = 0; j < side[k].size(); ++j) { int i = side[k][j]; const Edge& p = e[j+1];
+                if (p.s > a.s) { advance(a, i, p.s, false); continue; }
+                while (c + 1 < L.lam.size() && L.lam[c+1].e.s <= p.s) ++c;               // laminar station, or the separated layer with the state at separation
+                double h = std::isfinite(L.lam[c].h12) ? L.lam[c].h12 : 2.088 + 0.0731/(-0.09 + 0.14);
+                m[i] += 0.5*(p.u*L.lam[c].theta*h - m[i]); st[i] = {p, L.lam[c].theta, L.lam[c].lambda, h, L.lam[c].cf, false};
+            }
+            te[k] = a;
+        }
+        double theta = te[0].theta + te[1].theta, h = (te[0].theta*shape(te[0]) + te[1].theta*shape(te[1]))/theta, u = (te[0].u + te[1].u)/2;
+        State a{0, u, theta, u*theta*H1_of_H(h)}; double s = 0;
+        for (int i = n; i < M; ++i) { s += i == n ? gap(n-1, n) : gap(i-1, i); advance(a, i, s, true); }
+        out.cd = 2*a.theta*std::pow(a.u, (shape(a) + 5)/2);                              // Squire-Young from the end of the wake
+        out.change = 0;
+        for (int i = 0; i < M; ++i) { double v = sign(i)*f.q0[i]; for (int j = 0; j < M; ++j) v += D[i][j]*m[j];
+            out.change = std::max(out.change, std::abs(sign(i)*v - q[i])); q[i] = sign(i)*v; }
+        if (out.change < tolerance && !at_limit) break;
+    }
+    if (!(out.change < tolerance) || at_limit) throw std::runtime_error("the interaction did not converge");
+    out.cl = lift(q);
+    for (int i = 0; i < n; ++i) out.cp.push_back(1 - q[i]*q[i]);
+    for (int k = 0; k < 2; ++k) { Surface& o = k ? out.lower : out.upper; o.events = front[k].events;
+        for (int i : side[k]) {
+            if (!o.st.empty() && o.st.back().turbulent && o.st.back().h12 < 2 && st[i].h12 >= 2) { const Station& p = o.st.back(); char b[80];
+                std::snprintf(b, sizeof b, "; turbulent_separation(H12=2) x_over_c=%.6g", p.e.x + (2 - p.h12)/(st[i].h12 - p.h12)*(st[i].e.x - p.e.x)); o.events += b; }
+            o.st.push_back(st[i]);
+        } }
+    for (int i = n; i < M; ++i) out.wake.push_back(st[i]);
+    return out;
+}
+
+// Section shape: x/c, y/c from the upper trailing edge over the nose to the lower one. Cubic spline in arc length, then panels that are short at the nose and the trailing edge.
+std::vector<Point> read_shape(const std::string& path, int per_side) {
+    std::ifstream in(path); if (!in) throw std::runtime_error("cannot open " + path);
+    std::string line; std::getline(in, line); std::vector<Point> p;
+    while (std::getline(in, line)) { if (line.empty() || line[0] == '#') continue; std::replace(line.begin(), line.end(), ',', ' ');
+        std::istringstream row(line); Point q{}; if (!(row >> q.x >> q.y)) throw std::runtime_error("bad row in " + path); p.insert(p.begin(), q); }
+    const std::size_t n = p.size(); if (n < 10) throw std::runtime_error("too few points in " + path);
+    std::vector<double> t(n); for (std::size_t i = 1; i < n; ++i) { double l = std::hypot(p[i].x - p[i-1].x, p[i].y - p[i-1].y); if (!(l > 0)) throw std::runtime_error("repeated point in " + path); t[i] = t[i-1] + l; }
+    Matrix A(n, std::vector<double>(n)), B(n, std::vector<double>(2)); A[0][0] = A[n-1][n-1] = 1;                       // second derivatives, zero at the ends
+    for (std::size_t i = 1; i + 1 < n; ++i) { double a = t[i] - t[i-1], b = t[i+1] - t[i]; A[i][i-1] = a/6; A[i][i] = (a + b)/3; A[i][i+1] = b/6;
+        B[i] = {(p[i+1].x - p[i].x)/b - (p[i].x - p[i-1].x)/a, (p[i+1].y - p[i].y)/b - (p[i].y - p[i-1].y)/a}; }
+    solve(A, B);
+    auto at = [&](double s) { std::size_t i = std::clamp<std::ptrdiff_t>(std::upper_bound(t.begin(), t.end(), s) - t.begin(), 1, n - 1); double d = t[i] - t[i-1], b = (s - t[i-1])/d, a = 1 - b;
+        double ca = (a*a*a - a)*d*d/6, cb = (b*b*b - b)*d*d/6; return Point{a*p[i-1].x + b*p[i].x + ca*B[i-1][0] + cb*B[i][0], a*p[i-1].y + b*p[i].y + ca*B[i-1][1] + cb*B[i][1]}; };
+    double lo = t.front(), hi = t.back(); for (int k = 0; k < 100; ++k) { double a = lo + (hi - lo)/3, b = hi - (hi - lo)/3; (at(a).x < at(b).x ? hi : lo) = at(a).x < at(b).x ? b : a; }
+    const double nose = (lo + hi)/2; std::vector<Point> out;
+    for (int i = 0; i <= 2*per_side; ++i) { double z = (1 - std::cos(PI*(i % per_side)/per_side))/2; out.push_back(at(i < per_side ? nose*z : i == 2*per_side ? t.back() : nose + (t.back() - nose)*z)); }
+    return out;
 }
 
 void write(const Surface& s, const std::string& path) {
@@ -359,6 +622,59 @@ void write(const Surface& s, const std::string& path) {
     if (!f) throw std::runtime_error("error while writing " + path);
 }
 
+// ---------------------------------------------------------------- checks against exact and published solutions (--check)
+// Momentum thickness of the Falkner-Skan layer, Ue ~ s^m: returns theta sqrt(Re Ue/s), by shooting on f''' + f f'' + beta (1 - f'^2) = 0.
+double falkner_skan(double m) {
+    const double beta = 2*m/(m + 1), h = 0.002; double lo = 0, hi = 2, theta = 0;
+    for (int k = 0; k < 60; ++k) {
+        double w = (lo + hi)/2, y[3] = {0, 0, w}; theta = 0; bool over = false;
+        auto d = [&](const double* a, double* r) { r[0] = a[1]; r[1] = a[2]; r[2] = -a[0]*a[2] - beta*(1 - a[1]*a[1]); };
+        for (int i = 0; i < 4000 && !over; ++i) {
+            double k1[3], k2[3], k3[3], k4[3], t[3], g0 = y[1]*(1 - y[1]);
+            d(y, k1); for (int j = 0; j < 3; ++j) t[j] = y[j] + h/2*k1[j];
+            d(t, k2); for (int j = 0; j < 3; ++j) t[j] = y[j] + h/2*k2[j];
+            d(t, k3); for (int j = 0; j < 3; ++j) t[j] = y[j] + h*k3[j];
+            d(t, k4); for (int j = 0; j < 3; ++j) y[j] += h*(k1[j] + 2*k2[j] + 2*k3[j] + k4[j])/6;
+            over = y[1] > 1; if (y[2] < 0 && !over) break;
+            if (!over) theta += h*(g0 + y[1]*(1 - y[1]))/2;
+        }
+        (over ? hi : lo) = w;
+    }
+    return theta*std::sqrt(2/(m + 1));
+}
+int check() {
+    const double re = 2.2e6; auto never = [](const Station&) { return -1.0; };
+    auto wedge = [&](double m, double s0) { std::vector<Edge> e{{0, 0, m > 0 ? 0 : m == 0 ? 1 : std::pow(s0, m)}};      // Ue = s^m
+        for (int i = 1; i <= 4000; ++i) { double s = s0*std::pow(1/s0, (i - 1)/3999.0); e.push_back({s, s, std::pow(s, m)}); } return e; };
+    std::printf("Laminar layer (Thwaites), error of theta at s/c = 1, Re = 2.2e6\n");
+    for (auto [name, m] : {std::pair<const char*, double>{"adverse, beta = -0.1", -0.1/2.1}, {"flat plate, beta = 0", 0}, {"favourable, beta = 0.5", 1/3.0}, {"stagnation flow, beta = 1", 1}}) {
+        Station p = thwaites(wedge(m, 1e-6), re, never, {}).back(); double t = p.theta*std::sqrt(re);
+        std::printf("  %-26s against Thwaites' integral %+.4f %%, against the exact solution %+.1f %%\n", name, 100*(t/std::sqrt(0.45/(5*m + 1)) - 1), 100*(t/falkner_skan(m) - 1));
+    }
+    std::vector<Edge> plate; for (int i = 0; i <= 1900; ++i) { double s = 0.05 + 0.0005*i; plate.push_back({s, s, 1}); }
+    Station t = head(plate, re, 0.036*0.05*std::pow(re*0.05, -0.2)).back();
+    std::printf("Turbulent flat plate (Head), at Re_s = 2.2e6 against 0.036 s Re_s^-0.2 and 0.0592 Re_s^-0.2: theta %+.1f %%, cf %+.1f %%\n", 100*(t.theta/(0.036*std::pow(re, -0.2)) - 1), 100*(t.cf/(0.0592*std::pow(re, -0.2)) - 1));
+    double ags = 0; for (double tu : {0.1, 0.5, 1.0, 3.0}) ags = std::max(ags, std::abs(std::log(ags_threshold(0, tu) - 163) - (6.91 - tu)));
+    std::printf("Transition (Abu-Ghannam & Shaw), zero pressure gradient, ln(Re_theta - 163) = 6.91 - Tu: largest difference %.1e\n", ags);
+    // Potential flow: Karman-Trefftz section with a trailing-edge angle of 10 degrees, exact by conformal mapping.
+    using C = std::complex<double>; const double n = 2 - 10.0/180, alpha = 8*PI/180; const C centre(-0.08, 0.06), I(0, 1); const double R = std::abs(1.0 - centre), b = std::asin(centre.imag()/R);
+    auto map = [&](C z) { C p = std::pow((z - 1.0)/(z + 1.0), n); return n*(1.0 + p)/(1.0 - p); };
+    auto speed = [&](C z) { C w = std::exp(-I*alpha) - std::exp(I*alpha)*R*R/((z - centre)*(z - centre)) + I*2.0*R*std::sin(alpha + b)/(z - centre);
+        C p = std::pow((z - 1.0)/(z + 1.0), n), dz = 4.0*n*n*p/((1.0 - p)*(1.0 - p)*(z*z - 1.0)); return std::abs(w/dz); };
+    std::printf("Potential flow (panels) about a Karman-Trefftz section at 8 degrees:\n");
+    for (int N : {80, 160, 320}) {
+        std::vector<C> z(N + 1); double xmin = 1e9, xmax = -1e9;
+        for (int i = 0; i <= N; ++i) { z[i] = map(centre + R*std::exp(I*(-b - 2*PI*(i == N ? 0 : i)/N))); if (i == 0 || i == N) z[i] = n; xmin = std::min(xmin, z[i].real()); xmax = std::max(xmax, z[i].real()); }
+        double c = xmax - xmin, worst = 0, fx = 0, fy = 0; std::vector<Point> nodes; for (C p : z) nodes.push_back({(p.real() - xmin)/c, p.imag()/c});
+        OuterFlow f = outer_flow(nodes, alpha, 2, 0.5);
+        for (int i = 0; i < N; ++i) { const Panel& q = f.panels[i]; double cp = 1 - f.q0[i]*f.q0[i]; fx += cp*q.s*q.len; fy -= cp*q.c*q.len;
+            if (q.mid.x < 0.98) worst = std::max(worst, std::abs(std::abs(f.q0[i]) - speed(centre + R*std::exp(I*(-b - 2*PI*(i + 0.5)/N))))); }
+        double cl = fy*std::cos(alpha) - fx*std::sin(alpha), exact = 8*PI*R*std::sin(alpha + b)/c;
+        std::printf("  %3d panels: CL %.4f, exact %.4f (%+.2f %%); largest difference in speed ahead of x/c = 0.98: %.4f\n", N, cl, exact, 100*(cl/exact - 1), worst);
+    }
+    return 0;
+}
+
 double number(const std::string& text) {                // the whole text must be one finite number
     std::size_t used = 0; double v = NaN;
     try { v = std::stod(text, &used); } catch (const std::exception&) {}
@@ -368,30 +684,55 @@ double number(const std::string& text) {                // the whole text must b
 
 int main(int argc, char** argv) {
     try {
+        if (argc == 2 && std::string(argv[1]) == "--check") return check();
         if (argc < 4) {
             std::fprintf(stderr, "usage: ibl_airfoil UPPER.csv LOWER.csv RE [--trip X] [--transition cs|ags] [--tu PERCENT]\n"
-                                 "                   [--restart separation|mayle|horton] [--out PREFIX]\n");
+                                 "                   [--restart separation|mayle|horton] [--out PREFIX]\n"
+                                 "       ibl_airfoil --shape SHAPE.csv RE --alpha DEGREES | --cl CL [--panels PER_SIDE]\n"
+                                 "                   [--interaction on|off] [the options above]\n"
+                                 "       ibl_airfoil --check\n");
             return 2;
         }
-        double re = number(argv[3]), tu = NaN;
-        std::optional<double> trip; bool ags = false; std::string prefix = "airfoil", restart = "separation";
+        const bool coupled = std::string(argv[1]) == "--shape"; double alpha = NaN, cl = NaN, panels = 80;
+        double re = number(argv[3]); Options opt; std::string prefix = "airfoil";
         for (int i = 4; i < argc; i += 2) {
             if (i + 1 == argc) throw std::runtime_error(std::string("no value after ") + argv[i]);
             std::string k = argv[i], v = argv[i+1];
-            if (k == "--trip") trip = number(v);
-            else if (k == "--transition" && (v == "cs" || v == "ags")) ags = (v == "ags");
-            else if (k == "--tu") tu = number(v);
-            else if (k == "--restart") restart = v;
+            if (k == "--trip") opt.trip = number(v);
+            else if (k == "--transition" && (v == "cs" || v == "ags")) opt.ags = (v == "ags");
+            else if (k == "--tu") opt.tu = number(v);
+            else if (k == "--restart") opt.restart = v;
             else if (k == "--out") prefix = v;
+            else if (coupled && k == "--alpha") alpha = number(v);
+            else if (coupled && k == "--cl") cl = number(v);
+            else if (coupled && k == "--interaction" && (v == "on" || v == "off")) opt.interaction = v;
+            else if (coupled && k == "--panels") panels = number(v);
             else throw std::runtime_error("unknown option or value: " + k + " " + v);
         }
         if (!(re > 0)) throw std::runtime_error("the Reynolds number must be positive");
-        if (trip && !(*trip > 0 && *trip < 1)) throw std::runtime_error("the trip must lie between x/c = 0 and 1");
-        if (ags && !(tu > 0)) throw std::runtime_error("--transition ags needs --tu PERCENT");
-        if (restart != "separation" && restart != "mayle" && restart != "horton") throw std::runtime_error("unknown --restart " + restart);
+        if (opt.trip && !(*opt.trip > 0 && *opt.trip < 1)) throw std::runtime_error("the trip must lie between x/c = 0 and 1");
+        if (opt.ags && !(opt.tu > 0)) throw std::runtime_error("--transition ags needs --tu PERCENT");
+        if (opt.restart != "separation" && opt.restart != "mayle" && opt.restart != "horton") throw std::runtime_error("unknown --restart " + opt.restart);
+        if (coupled) {
+            if (std::isfinite(alpha) == std::isfinite(cl)) throw std::runtime_error("give either --alpha or --cl");
+            if (!(panels >= 20 && panels <= 300 && panels == std::floor(panels))) throw std::runtime_error("--panels must be a whole number from 20 to 300");
+            const auto nodes = read_shape(argv[2], static_cast<int>(panels)); Coupled r;
+            if (std::isfinite(alpha)) r = interact(nodes, alpha*PI/180, re, opt);
+            else {                                                                          // incidence for the given lift: secant method
+                double a0 = cl/(2*PI*1.1), a1; r = interact(nodes, a0, re, opt); double c0 = r.cl; a1 = a0 + (cl - c0)/5.5;
+                for (int k = 0; k < 12; ++k) { r = interact(nodes, a1, re, opt); if (std::abs(r.cl - cl) < 1e-5) break;
+                    double a2 = a1 + (cl - r.cl)*(a1 - a0)/(r.cl - c0); a0 = a1; c0 = r.cl; a1 = a2; }
+                if (std::abs(r.cl - cl) > 1e-4) throw std::runtime_error("this lift was not reached");
+            }
+            write(r.upper, prefix + "_upper.csv"); write(r.lower, prefix + "_lower.csv"); if (!r.wake.empty()) write({r.wake, ""}, prefix + "_wake.csv");
+            std::ofstream c(prefix + "_cp.csv"); c.precision(10); c << "x_over_c,y_over_c,cp\n"; for (std::size_t i = 0; i < r.x.size(); ++i) c << r.x[i] << ',' << r.y[i] << ',' << r.cp[i] << '\n';
+            std::printf("upper: %s\nlower: %s\nalpha %.4f deg  CL %.5f (potential flow %.5f)  CD %.6f  (%d sweeps, last change of Ue %.1e)\n",
+                        r.upper.events.c_str(), r.lower.events.c_str(), r.alpha*180/PI, r.cl, r.cl_inviscid, r.cd, r.sweeps, r.change);
+            return c ? 0 : 1;
+        }
         const double ds_max = 0.0005;
-        Surface up = march(refine(read_edge(argv[1]), ds_max), re, trip, ags, tu, restart);
-        Surface lo = march(refine(read_edge(argv[2]), ds_max), re, trip, ags, tu, restart);
+        Surface up = march(refine(read_edge(argv[1]), ds_max), re, opt);
+        Surface lo = march(refine(read_edge(argv[2]), ds_max), re, opt);
         write(up, prefix + "_upper.csv"); write(lo, prefix + "_lower.csv");
         double cd_u = squire_young(up), cd_l = squire_young(lo);
         std::printf("upper: %s\nlower: %s\n", up.events.c_str(), lo.events.c_str());

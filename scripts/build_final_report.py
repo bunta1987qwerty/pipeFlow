@@ -99,18 +99,15 @@ n_ext = sum(len(p.read_text().splitlines()) for p in ext)
      r"The C++ programs added for Parts 2--4 (" + str(n_ext) + r" lines): the drag tools of Part 2, the pipe and duct marchers of Part 3 and the "
      r"heated-tube solver of Part 4. The command-line helpers they share (\texttt{src/app/cli.hpp}) are listed with Part 1's code. The Python "
      r"scripts that run the cases, make the figures and check the results are in \texttt{pipeFlow\_code.zip}."] + listing_tex(ext, "ext")) + "\n")
-n_single = len(single.read_text().splitlines())
 code = [
-    r"The program below is complete in " + str(n_single) + r" lines: the course methods (Thwaites, Cebeci--Smith and Abu-Ghannam \& Shaw transition, transition after laminar separation, "
-    r"Head with Ludwieg--Tillmann, the $H_{12}=2$ criterion, Squire--Young drag), all thicknesses and shape factors, and the two bubble treatments that go beyond them. "
-    r"It reproduces every boundary-layer profile used in the figures and tables to better than one part in $10^{10}$. Build it with \texttt{g++ -std=c++17 -O2 -o ibl\_airfoil ibl\_airfoil.cpp}; for example, "
-    r"\texttt{ibl\_airfoil naca2412\_upper.csv naca2412\_lower.csv 2200000 --trip 0.05} gives the NACA 2412 case. The attached \texttt{airfoil\_code.zip} contains it with the edge velocities of "
-    r"all cases and a script that runs them.",
+    r"The program below is complete in one file. It contains the course methods (Thwaites, Cebeci--Smith and Abu-Ghannam \& Shaw transition, transition after laminar separation, Head with Ludwieg--Tillmann, the $H_{12}=2$ criterion, Squire--Young drag), all thicknesses and shape factors, the two bubble treatments of the second attempt, the outer flow and interaction of the third, and the checks against exact solutions.",
+    r"Build it with \texttt{g++ -std=c++17 -O2 -o ibl\_airfoil ibl\_airfoil.cpp}. For example, \texttt{ibl\_airfoil naca2412\_upper.csv naca2412\_lower.csv 2200000 -{}-trip 0.05} gives the first attempt for the NACA 2412, and \texttt{ibl\_airfoil -{}-shape naca2412\_shape.csv 2200000 -{}-cl 1.33 -{}-trip 0.05} the third.",
+    r"The attached \texttt{airfoil\_code.zip} contains it with all inputs and a script that runs all calculations of this paper made with it.",
     r"\lstinputlisting[language=C++]{listings/ibl_airfoil.cpp}",
 ]
 (rep / "appendix_code.tex").write_text("\n".join(code) + "\n")
 
-docs = [d for d in ["final_report"] + [d for d, v in (("stage2_report", "stage2_values.tex"), ("stage3_report", "stage3_values.tex"), ("stage4_report", "stage4_values.tex")) if (rep / v).exists()] if (rep / f"{d}.tex").exists()]
+docs = [d for d in ["final_report"] + [d for d, v in (("stage3_report", "stage3_values.tex"), ("stage4_report", "stage4_values.tex")) if (rep / v).exists()] if (rep / f"{d}.tex").exists()]
 if docs: from pypdf import PdfReader
 for doc in docs:
     for _ in range(2):

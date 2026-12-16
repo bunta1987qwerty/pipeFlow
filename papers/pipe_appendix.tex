@@ -1,6 +1,6 @@
 % Appendices of the pipe-flow paper; assembled by scripts/build_papers.py after papers/pipe_body.tex
 \section{Constant-property ducts}\label{sec:ducts}
-The marching solver was first developed for ducts with constant properties. This appendix shows how such a flow differs from an external boundary layer, how far a classical integral method can follow it, and how accurate the solver is. Lengths are scaled as $x^+=x/(D_hRe_{D_h})$, with $D_h$ the hydraulic diameter, and $f$ is the Fanning friction factor except in the figures, which show the Darcy value $4f$.
+The marching solver was first developed for ducts with constant properties. Section~\ref{sec:ductres} gives the results. This appendix explains how such a flow differs from an external boundary layer, describes the two methods and compares the laminar entrance with published values. Lengths are scaled as $x^+=x/(D_hRe_{D_h})$, with $D_h$ the hydraulic diameter, and $f$ is the Fanning friction factor except in the figures, which show the Darcy value $4f$.
 
 \subsection{What confinement changes}
 Four things differ from an external boundary layer.
@@ -14,7 +14,7 @@ reduces to one algebraic constraint per station. The constraint is exact for the
 Thwaites parameter $\lambda_\theta$ is positive throughout, rising from 0 at the inlet to about 0.05 where the layers meet, so the usual transition criteria, built for external layers, lose their trigger.
 Pipe flow becomes turbulent near $Re_D\approx2300$ through finite disturbances, not through a local $Re_\theta$ criterion.
 
-\emph{The boundary layer ends.} The layers from all walls meet, the core vanishes, and the flow becomes fully developed. There the pressure gradient balances the wall shear,
+\emph{The boundary layer ends.} The layers from all walls meet, the core vanishes, and the flow approaches the fully developed state farther downstream. There the pressure gradient balances the wall shear,
 and the edge-based quantities of the integral method ($U_e$, $\delta$, $H_{12}$ closures) have no meaning.
 
 \emph{Drag becomes pressure drop.} The quantity of interest is the pressure drop, written as fully developed friction plus an entrance increment:
@@ -35,7 +35,7 @@ are marched in $x$ from a uniform inlet profile. The cross-section $[r_L,r_R]$ h
 the plane channel (wall to wall) and the annulus (wall to wall, $j=1$). The discretization is finite-volume, implicit in $x$ and iterated at each station, with tanh clustering at walls.
 $dp/dx$ is an unknown at every station. The momentum equation is linear in it, so two tridiagonal solves, $u=u_1+(dp/dx)\,u_2$, and the discrete mass constraint
 determine it exactly; mass is conserved to round-off ($10^{-15}$). $v$ follows from continuity. Turbulence uses Prandtl's mixing length with Nikuradse's pipe distribution and van Driest damping ($A^+=26$)~\cite{schlichting},
-scaled by the local layer thickness (99\% of the peak velocity, capped at the distance from the wall to the velocity peak). After the layers merge, the 99\% thickness settles at $0.86$--$0.89R$ in the pipe (decreasing with Reynolds number), so the fully developed model is Nikuradse's distribution compressed by 11--14\% rather than his formula itself; its friction is \n{\sThrDnsFerrMin}\% to \n{\sThrDnsFerrMax}\% off the DNS at $Re_b\ge1.7\times10^4$ (below), and using $R$ instead (as the variable-property solver does) raises it by 1.3--1.6\%.
+scaled by the local layer thickness (99\% of the peak velocity, capped at the distance from the wall to the velocity peak). After the layers merge, the 99\% thickness settles at $0.86$--$0.89R$ in the pipe (decreasing with Reynolds number), so the fully developed model is Nikuradse's distribution compressed by 11--14\% rather than that formula itself; its friction is \n{\sThrDnsFerrMin}\% to \n{\sThrDnsFerrMax}\% off the DNS at $Re_b\ge1.7\times10^4$ (below), and using $R$ instead (as the variable-property solver does) raises it by 1.3--1.6\%.
 
 \subsection{Laminar entrance: comparison with published values}
 \IfFileExists{stage3_literature.tex}{\literaturetable}{}
@@ -44,45 +44,6 @@ boundary-layer-type equations, tabulated in Shah \& London~\cite{shah71}. The pe
 at the last station, where the approach to the fully developed value is slow. That difference is small in velocity but moves the 99\% entrance length: \sThrPipeL\ here, against just above
 0.050 implied by Manohar's table. The pressure drop follows Shah's apparent-friction correlation~\cite{ghiaasiaan} within \n{\sThrShahPipeMin}\% to \n{\sThrShahPipeMax}\% (pipe) and
 \n{\sThrShahChanMin}\% to \n{\sThrShahChanMax}\% (channel), and the channel entrance length and $K(\infty)$ agree with Bodoia \& Osterle's boundary-layer solution~\cite{citeseer} within 2\%.
-
-\subsection{Laminar entrance}\label{sec:laminar}
-\begin{figure}[!htbp]\centering
-\includegraphics[width=\textwidth]{figures/stage3_laminar.pdf}
-\caption{Laminar entrance flow. Left: peak velocity. Centre: pressure drop in excess of fully developed friction. Right: developing pipe profiles from the marching solution.}
-\label{fig:laminar}
-\end{figure}
-While the layers are thin, the integral method with the coupled core follows the marching solution closely (Fig.~\ref{fig:laminar}). In the pipe, the core velocity differs by
-\n{\sThrPipeUerrHalf}\%, \n{\sThrPipeUerrOne}\% and \n{\sThrPipeUerrTwo}\% at $x^+=0.005$, 0.01 and 0.02, and the pressure drop by \n{\sThrPipePerrHalf}\%, \n{\sThrPipePerrOne}\% and \n{\sThrPipePerrTwo}\%.
-In the channel, at $x^+=0.005$, the differences are \n{\sThrChanUerrHalf}\% and \n{\sThrChanPerrHalf}\%. The method then runs into its own assumptions. It reaches the fully developed
-peak velocity at $x^+=\sThrPipeIntL$ (pipe) and \sThrChanIntL\ (channel), while the marching solution needs $\sThrPipeL$ and $\sThrChanL$ just to come within 1\% of it.
-Thwaites' one-parameter profiles describe a thin layer under a given outer flow. They cannot describe a layer that fills the duct, where the profile tends to the parabola and $\lambda_\theta$ loses its meaning.
-The pressure drop falls short for the same reason: the core accelerates too early and the method cannot carry the extra pressure drop of the merging region ($K(\infty)$).
-This is a property of the inviscid-core assumption and not only of Thwaites' closure. McComas' approximation, which also assumes an inviscid core until the layers fill the duct,
-gives $L_{hy}^+=0.026$ (tube) and 0.0059 (plates)~\cite{shah71}, close to this method's \sThrPipeIntL\ and \sThrChanIntL.
-
-\subsection{Turbulent pipe entrance}
-\begin{figure}[!htbp]\centering
-\includegraphics[width=\textwidth]{figures/stage3_turbulent.pdf}
-\caption{Turbulent pipe flow, turbulent from the inlet. Left and centre: development at $Re_D=10^5$. Right: fully developed friction factor.}
-\label{fig:turbulent}
-\end{figure}
-At $Re_D=10^5$ Head's method follows the marching solution's peak velocity within \n{\sThrHeadUerrMax}\% up to 20 diameters (largest near the inlet; \n{\sThrHeadUerrTwenty}\% at $x/D=20$), with wall shear \n{\sThrHeadCferrTen}\% to \n{\sThrHeadCferrTwenty}\% high
-(Fig.~\ref{fig:turbulent}). The marching solution comes within 1\% of its fully developed peak velocity by $x/D\approx\sThrTurbDev$, overshoots slightly
-($u_{max}/U_b=\sThrUcOvershoot$ at $x/D\approx\sThrUcOvershootX$) and settles at $\sThrTurbUcFd$. Head's method has no mechanism to stop. Its entrainment equation keeps drawing core
-fluid into a layer that already fills the pipe, so the core accelerates until $\delta=R$ at $x/D=\sThrHeadStop$ ($u_{max}/U_b=\sThrHeadUcStop$). The fully developed friction factor of the marching
-solver is within \n{\sThrTurbErrMin}\% to \n{\sThrTurbErrMax}\% of Prandtl's smooth-pipe law. The largest error is at the lowest Reynolds number, where the mixing-length model is least appropriate.
-
-\begin{figure}[!htbp]\centering
-\includegraphics[width=0.95\textwidth]{figures/stage3_dns.pdf}
-\caption{Fully developed turbulent pipe flow against DNS (Pirozzoli \emph{et al.}~\cite{pirozzoli21,pirozzoli24}). Left: mean velocity in wall units at $Re_\tau\approx500$, 1140 and 6000 (every few DNS points shown). Right: friction factor.}
-\label{fig:dns}
-\end{figure}
-Prandtl's law is itself a fit to experiments, and recent DNS falls 1.3--2.6\% below it for $Re_b\ge4.4\times10^4$ (slightly above it at lower $Re_b$)~\cite{pirozzoli21,pirozzoli24}. The fully developed state was therefore also compared with the open DNS database of
-Pirozzoli \emph{et al.}~\cite{dnsdb}, at the DNS Reynolds numbers (Fig.~\ref{fig:dns}). For $Re_b=17{,}000$ to $\sThrDnsReMax$ ($Re_\tau\approx500$--$12{,}000$) the friction factor is within
-\n{\sThrDnsFerrMin}\% to \n{\sThrDnsFerrMax}\% of the DNS and the centreline velocity within \n{\sThrDnsUcErrMin}\% to \n{\sThrDnsUcErrMax}\%. The mean profile agrees within \sThrDnsDUmax\ in $U^+$
-everywhere from $y^+=1$ to the axis, including the buffer layer, where van Driest damping sets the profile. At $Re_b=5300$ ($Re_\tau\approx180$) the friction is \n{\sThrDnsFerrLow}\% high and the centreline velocity
-\n{\sThrDnsUcErrLow}\% high: at this Reynolds number there is almost no logarithmic layer, and a mixing length calibrated for it is least suitable. For fully developed flow above
-$Re_b\approx2\times10^4$, the simple model is as accurate as Prandtl's law.
 
 
 \section{Verification}\label{sec:verif}
@@ -208,6 +169,35 @@ Closure, convection & $g$ & 0 & $g$ & 0 & $g$ & 0\\\midrule
 \input{table_tests_conv.tex}
 \end{tabular}
 \end{table}
+
+\section{Three-dimensional solver}\label{sec:threed}
+\emph{Equations.} At low Mach number the pressure in the property relations is constant, and density, viscosity, conductivity and temperature are functions of the enthalpy alone. With $\mathbf{G}=\rho\mathbf{u}$,
+\begin{align}
+\frac{\partial\rho}{\partial t}+\nabla\cdot\mathbf{G}&=0,\\
+\frac{\partial\mathbf{G}}{\partial t}+\nabla\cdot(\mathbf{G}\mathbf{u})&=-\nabla p+\nabla\cdot\Big[2\mu\Big(\mathbf{S}-\tfrac13(\nabla\cdot\mathbf{u})\mathbf{I}\Big)\Big]+\rho\mathbf{g},\\
+\rho\frac{\partial h}{\partial t}+\nabla\cdot(\mathbf{G}h)-h\,\nabla\cdot\mathbf{G}&=\nabla\cdot(\lambda\nabla T),
+\end{align}
+where $\mathbf{S}$ is the strain-rate tensor. Viscous heating, the work of the pressure and conduction in the tube wall are neglected, as in the marching solver.
+
+\emph{Method.} The grid is cylindrical and staggered, uniform in $x$ and $\theta$ and refined towards the wall. In wall units of the unheated flow its spacing is $14\times0.4\times9$ in the axial, radial (at the wall) and circumferential directions, and $9\times0.3\times6$ on the finer grid.
+Space derivatives are central and of second order; only the advected enthalpy is limited (Koren's scheme), because central differences produce fluid colder than the inlet at sharp fronts. Time advances with a three-stage Runge--Kutta scheme, implicit for circumferential diffusion near the axis. The pressure follows from a direct solution with Fourier transforms in $x$ and $\theta$ and a tridiagonal system in $r$.
+The inflow is taken from a periodic unheated pipe of 10 radii; the outlet condition is convective. The heated runs were averaged over 80 radii of mean flow ($80R/U_b$), after the first 20 of a restart from a developed field had been discarded, in four copies that started from different turbulence.
+
+\emph{Checks.} Table~\ref{tab:verif5} lists them. All but the last two are part of the test suite of the code.
+\begin{table}[!htbp]\centering\renewcommand{\baselinestretch}{1.1}\small
+\caption{\label{tab:verif5}Three-dimensional solver: checks.}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.36\textwidth}>{\raggedright\arraybackslash}p{0.34\textwidth}>{\raggedright\arraybackslash}p{0.24\textwidth}@{}}\toprule
+Check & Result & Reference\\\midrule
+Viscous decay of exact modes, across the axis & error falls about fourfold when the spacing is halved & second order\\
+Kinetic energy without viscosity & relative change $2\times10^{-5}$ & conserved\\
+Heated flow with disturbances: heat, mass & lost: less than 0.001\% of the wall heat, $10^{-9}$ of the flow & 0\\
+Continuity, largest defect & about $10^{-14}$; below $4\times10^{-12}$ in the long heated runs & 0\\
+Stop and restart & relative difference (RMS) of velocity and enthalpy below $10^{-14}$, identical wall averages & uninterrupted run\\
+Heated laminar CO$_2$, 10 diameters, with and without gravity & wall temperature within 0.006~K, wall shear within 0.2\%, enthalpy gained within 0.1\% & marching solver of Sec.~\ref{sec:method}\\
+Unheated turbulent pipe & Fig.~\ref{fig:direct} & published DNS~\cite{pirozzoli21}\\\bottomrule
+\end{tabular}
+\end{table}
+The sixth check connects the two solvers. Where no turbulence is involved, the three-dimensional solver and the marching solver, which share only the property table, give the same wall temperature.
 
 \section{Supporting estimates}\label{sec:estimates}
 \paragraph*{Acceleration parameter.} The mass flux $G=\rho_bV_b$ is constant, so $dV_b/dx=V_b\beta_b\,dT_b/dx$ with $d\rho=-\rho\beta\,dT$ at constant pressure. The energy balance gives $c_{p,b}\,dT_b/dx=4q_w/(GD)$. Together they give Eq.~(\ref{eq:kv}). For an ideal gas, $\beta=1/T$ recovers McEligot's original parameter $q^+=q_w/(Gc_pT)$, with $K_v=4q^+/Re_b$~\cite{mceligot20}. It is evaluated here from the property table at the bulk enthalpy.

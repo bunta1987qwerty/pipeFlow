@@ -15,7 +15,7 @@ run_stage() {
         1) scripts/run_final_cases.sh && $PY scripts/plot_final.py ;;
         2) scripts/run_stage2_cases.sh && $PY scripts/plot_stage2.py ;;
         3) scripts/run_stage3_cases.sh && $PY scripts/plot_stage3.py ;;
-        4) scripts/run_stage4_cases.sh && $PY scripts/plot_stage4.py && $PY scripts/plot_pipe_paper.py ;;
+        4) scripts/run_stage4_cases.sh && $PY scripts/plot_stage4.py && $PY scripts/plot_pipe_paper.py && $PY scripts/plot_pipe3d.py ;;
         *) echo "unknown stage $1"; return 1 ;;
     esac
 }

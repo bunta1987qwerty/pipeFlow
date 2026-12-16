@@ -1,0 +1,12 @@
+Averages from the 3D solver (src/pipe3d), used by scripts/plot_pipe3d.py. Lengths in pipe radii unless stated, velocities in bulk velocities, Re = 2617 on the radius.
+unheated_{fine,base}_profiles.csv   periodic pipe of 30 radii, averages in time, x and theta; fine: 576 x 96 x 192 cells (x, r, theta), t = 380 to 450; base: 384 x 64 x 128, t = 320 to 440
+unheated_{fine,base}_history.csv    wall shear stress of the same runs (tau_gen, in rho U^2)
+heated_{A,B}_base.csv               heated pipe of 40 diameters, 1024 x 64 x 128 cells, with (A) and without (B) gravity: wall temperature [K] and bulk enthalpy rise [1e5 J/kg]
+                                    of four copies started from different turbulence, t = 270 to 350
+Options of the runs (pipeflow dns ...):
+  unheated, finer grid   nx=0 ngen=576 lgen=30 nr=96 nt=192 b=2.0 re=2617 dt=2.5e-3 t_end=450 stat_from=380 stat_every=20 restart=...
+  unheated, base grid    nx=0 ngen=384 lgen=30 nr=64 nt=128 b=2.0 re=2617 dt=4e-3 t_end=440 stat_from=320 stat_every=20 restart=...
+  heated                 nx=1024 lx=80 ngen=128 lgen=10 nr=64 nt=128 b=2.0 table=cases/sco2/independent/co2_8p57MPa.csv qw=30870 g=-9.81 (A) or 0 (B)
+                         dt=4e-3 cfl=1.4 passes=2 t_end=350 stat_from=270 stat_every=10 restart=...
+All started from a developed turbulent field (see src/pipe3d/README.md); the four copies from the same one with different small disturbances (SEED=n NOISE=0.01 of regrid.py).
+Each of the eight heated runs took about 3 hours on one node of 36 cores.

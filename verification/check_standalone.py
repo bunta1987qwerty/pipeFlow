@@ -21,8 +21,6 @@ for f in sorted((root / "results/final").glob("*.csv")) + sorted((root / "result
     elif m := re.fullmatch(r"eqh_(mayle|horton)_cs_(\d+)", n): a = [EQH, EQH, m[2], "--restart", m[1]]; s = "upper"
     elif n == "naca_upper_mayle": a = [NU, NL, "2200000", "--trip", "0.05", "--restart", "mayle"]; s = "upper"
     elif n == "naca_lower": a = [NU, NL, "2200000", "--trip", "0.05"]; s = "lower"
-    elif m := re.fullmatch(r"naca_upper_(xfoil|su2)_(\w+)", n):
-        e = f"cases/naca2412/{m[1]}/upper_edge_{'su2_' if m[1] == 'su2' else ''}{m[2]}.csv"; a = [e, NL, "2200000", "--trip", "0.05"]; s = "upper"
     else: print("not compared:", d + "/" + n); continue
     cases.append((a, s, f))
 def load(p): return [{k: float(v) for k, v in r.items()} for r in csv.DictReader(open(p))]

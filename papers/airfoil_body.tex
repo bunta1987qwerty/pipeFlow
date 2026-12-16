@@ -7,7 +7,7 @@ The objectives of the first are to cover the laminar layer, natural transition, 
 The calculation is verified against analytical solutions and compared with two experiments: the NACA~2412 at high incidence~\cite{nasa}, whose upper surface separates near the trailing edge, and the EQH~1260 laminar-flow section~\cite{fage}, which is designed to delay transition. The questions are where transition and separation occur, how large the drag is, and how far the results can be trusted as the Reynolds number changes.
 
 The first attempt agrees with much of the data but leaves two errors. The drag of the EQH section is too high over most of the Reynolds-number range, and the rapid thickening of the NACA boundary layer ahead of separation is missed. Each error points to an assumption of the method.
-The second attempt therefore changes where the turbulent layer starts, and the third changes the edge velocity that drives the calculation. The closure relations stay the same throughout, so each change in the result can be traced to one assumption.
+The second attempt therefore changes where the turbulent layer starts, and the third lets the boundary layer act on the outer flow, an element taken over from a more complete method that does better on this case. The closure relations stay the same throughout, so each change in the result can be traced to one assumption.
 
 Sections~\ref{sec:methods}--\ref{sec:inputs} describe the method, its verification and the input. Sections~\ref{sec:naca}--\ref{sec:reynolds} give the results of the first attempt and the effect of the Reynolds number. Section~\ref{sec:beyond} describes the second and third attempts, Sec.~\ref{sec:relevance} discusses what the boundary-layer variables show, and Sec.~\ref{sec:concl} concludes.
 
@@ -91,23 +91,20 @@ C_D=2\sum_{\text{upper, lower}}\frac{\theta_{TE}}{c}\left(\frac{U_{e,TE}}{U_\inf
 Where the layer reaches $H_{12}=2$ before the trailing edge (EQH, at $x/c\approx0.98$), the state at that point is used. This is an approximation: it omits whatever the last 2\% of chord, beyond the predicted separation, adds to the wake.
 
 \subsection{Code structure}
-The program is one C++17 file without libraries, listed in Appendix~\ref{app:code} and attached with the inputs of all cases as \texttt{airfoil\_code.zip}. Its parts follow the calculation:
-reading and refinement of the edge velocity, Thwaites' laminar layer, the transition criteria, Head's turbulent layer, the thicknesses and shape factors, and the drag. The figures were made with a development version of the same method,
-which splits it into modules and adds input checks and logs. Both give the same profiles. That version, its run scripts and the verification programs named below are available at \url{https://github.com/bunta1987qwerty/pipeFlow}. A complete case runs in about 10~ms.
+The program is one C++17 file without libraries. It is listed in full in Appendix~\ref{app:code}, attached with its inputs as \texttt{airfoil\_code.zip}, and available at \url{https://github.com/bunta1987qwerty/pipeFlow} in the folder \texttt{standalone}.
+Its parts follow the calculation: reading and refinement of the edge velocity, Thwaites' laminar layer, the transition criteria, Head's turbulent layer, the thicknesses and shape factors, and the drag. The elements added in the second and third attempts are options of the same program.
+The attached script \texttt{run\_cases.sh} runs every calculation of this paper that was made with it. A case with a given pressure takes about 10~ms, one with a calculated outer flow a few seconds.
 
 \section{Verification}\label{sec:verif}
-\emph{Laminar layer.} For a flat plate and for stagnation flow, the computed $\theta$ matches the analytical
-Thwaites quadrature to 12 significant figures. Against the exact Falkner--Skan similarity solutions, started from the similarity $\theta$ so that only the closure is tested, $\theta$ is
-2.9\% high at $\beta=-0.1$ (adverse), 1.0\% high at $\beta=0$ (Thwaites' constant 0.671 against Blasius' 0.664) and 4.2\% low at $\beta=0.5$ (favourable).
-These differences belong to Thwaites' correlation itself. With the code's own start-up the error at $\beta=-0.1$ is 1.4--2.1\%, depending on the starting position, because the start-up error partly cancels it.
+The program repeats the comparisons with exact solutions when it is called with \texttt{-{}-check}.
 
-\emph{Turbulent layer.} The Head implementation reproduces the separate implementation on the Newman airfoil
-data to a relative difference of $5\times10^{-8}$ in $\theta$. Seeded on a flat plate at $Re=2.2\times10^6$, it gives
-$\theta$ and $c_f$ 3.3\% and 4.8\% below the reference flat-plate correlation.
+\emph{Laminar layer.} For flat-plate, wedge and stagnation flow, the computed $\theta$ matches Thwaites' integral to better than 0.001\%. Against the exact Falkner--Skan similarity solutions, $\theta$ is
+\sTwoChkAdv\% high at $\beta=-0.1$ (adverse), \sTwoChkFlat\% high at $\beta=0$ (Thwaites' constant 0.671 against Blasius' 0.664) and \sTwoChkFav\% low at $\beta=0.5$ (favourable).
+These differences belong to Thwaites' correlation itself.
 
-\emph{Transition.} The Abu-Ghannam \& Shaw implementation reproduces the paper's zero-gradient relation
-$\ln(Re_{\theta,S}-163)=6.91-Tu$ exactly. It also reproduces the flat-plate onset implied by the Blasius solution, and the
-asymmetric pressure-gradient effect described in Section~3.3.1 of the paper.
+\emph{Turbulent layer.} Started on a flat plate at $s/c=0.05$ with the power-law thickness, Head's method gives $\theta$ and $c_f$ \sTwoChkTh\% and \sTwoChkCf\% below $\theta=0.036\,s\,Re_s^{-1/5}$ and $c_f=0.0592\,Re_s^{-1/5}$ at $Re_s=2.2\times10^6$.
+
+\emph{Transition.} The Abu-Ghannam \& Shaw implementation reproduces the paper's zero-gradient relation $\ln(Re_{\theta,S}-163)=6.91-Tu$ exactly.
 
 \emph{Grid.} Halving the surface step from $0.0005c$ to $0.00025c$ changes $\theta$, $H_{12}$ and $c_f$ by less than 0.001\%.
 
@@ -173,10 +170,7 @@ Matching the measurement would require an edge-velocity ratio of about $\mbUeNee
 through $H_{12}$ and $c_f$, no turbulent closure or separation criterion can reproduce the measured growth, as long as the layer is two-dimensional and thin, its edge velocity is the one implied by the measured wall pressure, and $\theta$, $H_{12}$ and $c_f$ stay within the bounds above.
 The candidate explanations lie in assumptions the method shares with every integral method: two-dimensional flow, a thin layer with negligible normal pressure gradient, and an
 edge velocity equal to the value implied by the wall pressure. Near separation at high incidence, any of these can fail. Testing them, and the effect of viscous--inviscid interaction,
-goes beyond the course methods; Sec.~\ref{sec:beyond} does so for the last one. For comparison, XFOIL~\cite{xfoil} couples the boundary layer to the outer flow and computes its own pressure. At the nominal
-$\alpha=12.4^\circ$ its edge velocity falls by 8\% between $x/c=0.8$ and 0.9, against 3.3\% in the measured pressure. With that pressure it
-reproduces the rapid aft growth ($H_{12}=2.18$ at $x/c=0.91$), but its lift is $C_L=1.50$, against the measured 1.33. This calculated flow suggests that the measured pressure
-distribution and the measured aft boundary layer do not belong to a single two-dimensional flow at this incidence; it is a model result, not a proof.\ Sec.~\ref{sec:beyond} follows this up at the incidence that matches the measured lift.
+goes beyond the course methods; Sec.~\ref{sec:beyond} does so for the last one.
 
 In freestream normalization, $c_f(U_e/U_\infty)^2$, the measured skin friction falls to about 0.0003 at $x/c=0.8$ (Fig.~\ref{fig:naca}). At the measured $H_{12}=1.73$ and
 $Re_\theta\approx1.1\times10^4$, the Ludwieg--Tillmann law gives a local $c_f\approx0.0014$, which is 0.0017 in the same freestream normalization. The measured skin friction
@@ -281,8 +275,7 @@ remains laminar separation at the velocity peak.
 The first attempt leaves two errors to explain. On the EQH section the calculated drag is consistently high above $Re=2.3\times10^6$. On the NACA section the measured layer thickens much faster near the trailing edge than the calculation, and Sec.~\ref{sec:nacaexp} showed that no closure can repair this with the measured wall pressure.
 Three assumptions of the method are candidates: the layer is turbulent immediately after laminar separation, it is fully turbulent at the onset of natural transition, and the edge velocity is prescribed, with no interaction between the boundary layer and the outer flow.
 
-They are relaxed one at a time, beginning with the simplest. The second attempt concerns the start of the turbulent layer and is tested on the EQH section, where it matters most. The third concerns the edge velocity on the NACA section. The laminar (Thwaites), transition and turbulent (Head, Ludwieg--Tillmann, $H_{12}=2$) models are not
-changed. The program of Appendix~\ref{app:code} runs all cases: the bubble treatments are an option, and the other edge velocities are input files.
+They are relaxed one at a time, beginning with the simplest. The second attempt concerns the start of the turbulent layer and is tested on the EQH section, where it matters most. The third concerns the edge velocity on the NACA section. In both, an element that the course method lacks is taken from the literature and built into the program of Appendix~\ref{app:code}. The laminar (Thwaites), transition and turbulent (Head, Ludwieg--Tillmann, $H_{12}=2$) models are not changed.
 
 \subsection{Second attempt: the laminar separation bubble (EQH 1260)}
 On the EQH 1260 the laminar layer separates just behind the velocity peak, and the course calculation restarts it as turbulent at the separation point.
@@ -338,61 +331,83 @@ with $U_\infty$ instead, the end moves to $s/c=\sTwoAgsEndRef$ and $\gamma$ at t
 In the calculation, the layer would in any case separate at $s/c=\sTwoClsRestartS$, early in this long transition region. Because the length estimate is this sensitive
 to its velocity definition and extrapolated in $Tu$, it was not applied.
 
-\subsection{Third attempt: the edge velocity (NACA 2412)}
+\subsection{Third attempt: the viscous--inviscid interaction (NACA 2412)}\label{sec:third}
 Neither of these changes can help the NACA section, where the error appears far downstream of transition and the momentum balance, within its stated bounds, rules out the closures. The next candidate is the edge velocity.
-Sec.~\ref{sec:nacaexp} showed with a momentum balance that, with the measured wall pressure, the edge velocity falls only 3.3\% between $x/c=0.8$ and 0.9
-($U_e(0.8)/U_e(0.9)=\sTwoUratioP$). A conditional inverse balance, using the interpolated measured $\theta$ and $H_{12}$ and an assumed shear, needs a ratio of about 1.07--1.12 within a reading error of $\pm3$ pixels in the plotted $\theta$ and $H_{12}$, and 1.06--1.13 for any $c_f$ from 0 to 0.003. Within these readings and bounds, either the edge velocity felt by the measured layer differs from the one implied by the wall taps, or the flow is not a thin two-dimensional layer.
+Sec.~\ref{sec:nacaexp} showed that, with the measured wall pressure, the edge velocity falls only 3.3\% between $x/c=0.8$ and 0.9 ($U_e(0.8)/U_e(0.9)=\sTwoUratioP$), while the measured growth of $\theta$ needs a ratio of about \mbUeNeeded.
 
-To test the first possibility, XFOIL~\cite{xfoil} was used only as a source of edge velocity. XFOIL couples a boundary-layer calculation to a panel method,
-so its edge velocity includes the displacement effect of its own boundary layer and wake. It was run viscous at $Re=2.2\times10^6$, with $N_\text{crit}=9$ and trips at $x/c=0.05$,
-at the nominal incidence and at the incidence that gives the measured lift $C_L=1.33$. Its upper-surface edge velocity then replaced
-the measured one as input to the unchanged course calculation. This is a one-way transfer, not a coupled solution of this code.
+\emph{What more complete methods do better.} XFOIL~\cite{xfoil} calculates the outer flow with a panel method and the boundary layer with an integral method, and solves the two together. Run with the same trips at the incidence that gives the measured lift\footnote{With the trailing edge left open by 0.25\% of the chord, as the NACA formula gives it. Table~\ref{tab:port} shows the effect of closing it.}, it has what the first attempt lacks (Table~\ref{tab:coupled}):
+the edge-velocity ratio is \sTwoUratioX, $\theta$ grows at \sTwoGrowthX\ per chord near the trailing edge (measured \sTwoGrowthMeas, first attempt \sTwoGrowthP), and $H_{12}$ passes 2 at $x/c=\sTwoEndX$.
+A Reynolds-averaged calculation with SU2~\cite{su2}, which does not separate the flow into two parts at all, gives a ratio of \sTwoUratioE\ at $C_L=\sTwoSuCLE$.\footnote{Incompressible, Spalart--Allmaras, fully turbulent, $\alpha=11.0^\circ$, one mesh of 146,000 cells with the far field at 50 chords; $U_e=\sqrt{1-C_p}$ from the wall pressure. $C_L$ varies by \sTwoSuCLspreadE\% in a slow oscillation.}
+Both let the boundary layer change the outer flow. The course calculation takes the pressure as given and does not.
+
+\emph{What was ported.} That interaction was therefore built into the program. The idea comes from XFOIL~\cite{xfoil}, not the code: it was written anew from published equations, with a simpler panel method and a simpler iteration than XFOIL's, and consists of three parts.
+The outer flow is calculated from the shape of the section with the panel method of Hess and Smith~\cite{hess}: each panel carries a constant source strength, all panels share one vortex strength, and the Kutta condition at the trailing edge fixes the lift.
+The boundary layer acts on this flow through its displacement thickness. Lighthill~\cite{lighthill} showed that the displaced fluid is equivalent to blowing through the surface,
+\begin{equation}
+v_n=\frac{\mathrm{d}(U_e\delta^*)}{\mathrm{d}s},\qquad\text{so that}\qquad U_{e,i}=U_{0,i}+\sum_j D_{ij}\,(U_e\delta^*)_j ,
+\label{eq:vii}
+\end{equation}
+where $U_0$ is the potential flow about the bare section and the matrix $D$ contains only geometry. The sum includes the wake, where the two layers merge and continue for one chord with $c_f=0$ and entrainment from both sides.
+Finally, the two parts are solved together. Near separation a boundary layer cannot be calculated with a prescribed $U_e$, so at each station Head's equations and Eq.~\eqref{eq:vii} are solved for $U_e$, $\theta$ and $H_{12}$ at once, with the other stations taken from the previous sweep (the quasi-simultaneous method of Veldman~\cite{veldman}). The sweeps are repeated until $U_e$ changes by less than $10^{-6}$. The drag is taken from the end of the wake.
+
+XFOIL's linear-vorticity panels, its Newton iteration for all stations at once, its closure relations, which include a lag equation for the turbulent stress, and its $e^n$ transition method were not taken over. Thwaites, Head, Ludwieg--Tillmann and $H_{12}=2$ remain as they were, so the comparison with the first attempt shows the effect of the calculated outer flow and the interaction, not of other closures. Nothing was taken from SU2, which serves as a check.
+
+\emph{Verification of the ported parts.} For a K\'arm\'an--Trefftz section at $8^\circ$, whose potential flow is known exactly, the panel method gives the lift \sTwoKtCLa\%, \sTwoKtCLb\% and \sTwoKtCLc\% low with 80, 160 and 320 panels, and the error of the surface speed ahead of $x/c=0.98$ falls from \sTwoKtUa\ to \sTwoKtUc.
+Table~\ref{tab:port} compares the complete calculation with XFOIL and SU2 at two incidences. Without the interaction the lift is 12--19\% above theirs. With it, the lift is within 1\% of XFOIL's for the same closed shape and within 1.5\% of SU2's.
+The drag is 7--8\% higher than XFOIL's for this shape and $H_{12}=2$ is reached earlier. Different closures may explain this; it was not traced further.
+XFOIL's own result depends on the treatment of the trailing edge. The NACA formula leaves it open by 0.25\% of the chord, which gives 3\% more lift than the closed shape, and on the closed shape the lift at $\alpha=\sTwoVaA^\circ$ falls to \sTwoVpaneCL\ when XFOIL distributes the panels itself. The present lift changes by less than 1\% when the edge is opened (\sTwoVopCLA\ and \sTwoVopCLB).
+Between 50 and 130 panels per side (80 are used) the incidence for a given lift changes by $\sTwoGridAlpha^\circ$, the drag by \sTwoGridCD\% and the position of $H_{12}=2$ by $\sTwoGridEnd c$.
+
+\begin{table}[!htbp]\centering\renewcommand{\baselinestretch}{1.1}\small
+\caption{Ported interaction against XFOIL and SU2, NACA 2412, $Re=2.2\times10^6$. Trips at $x/c=0.05$; SU2 fully turbulent. The present calculation uses the closed trailing edge (te). SU2's drag oscillates too much to be used.}\label{tab:port}
+\begin{tabular}{lcccccc}\toprule
+ & \multicolumn{3}{c}{$\alpha=\sTwoVaA^\circ$} & \multicolumn{3}{c}{$\alpha=\sTwoVaB^\circ$}\\
+ & $C_L$ & $C_D$ & $H_{12}=2$ at & $C_L$ & $C_D$ & $H_{12}=2$ at\\\midrule
+Present, without interaction & \sTwoVoffCLA & \sTwoVoffCDA & \sTwoVoffEndA & \sTwoVoffCLB & \sTwoVoffCDB & \sTwoVoffEndB \\
+Present, with interaction & \sTwoVonCLA & \sTwoVonCDA & \sTwoVonEndA & \sTwoVonCLB & \sTwoVonCDB & \sTwoVonEndB \\
+XFOIL, open te & \sTwoVxCLA & \sTwoVxCDA & \sTwoVxEndA & \sTwoVxCLB & \sTwoVxCDB & \sTwoVxEndB \\
+XFOIL, closed te & \sTwoVcCLA & \sTwoVcCDA & \sTwoVcEndA & \sTwoVcCLB & \sTwoVcCDB & \sTwoVcEndB \\
+SU2, open te & \sTwoSuCLD & -- & -- & \sTwoSuCLC & -- & -- \\\bottomrule
+\end{tabular}
+\end{table}
 
 \begin{figure}[!htbp]\centering
 \includegraphics[width=\textwidth]{figures/stage2_naca_coupled.pdf}
-\caption{NACA 2412 upper surface, $Re=2.2\times10^6$. The same course-method calculation driven by four edge velocities (SU2 at $12.4^\circ$ and $\sTwoAlphaCL^\circ$ are in Table~\ref{tab:coupled} only). Filled circles mark where $H_{12}$ reaches 2, the course separation criterion.}
+\caption{NACA 2412 upper surface, $Re=2.2\times10^6$: the first attempt, the effect of the ported outer flow and interaction at the measured lift, and XFOIL. Filled circles mark where $H_{12}$ reaches 2, the course separation criterion.}
 \label{fig:coupled}
 \end{figure}
 
 \begin{table}[!htbp]\centering\renewcommand{\baselinestretch}{1.1}\small
-\caption{NACA 2412 upper surface: the course method with six edge-velocity inputs, against the NASA measurements~\cite{nasa}. The growth rate is $\mathrm{d}\theta/\mathrm{d}x$ from $x/c=0.8$ to 0.9, or to the $H_{12}=2$ point if that comes first.}
+\caption{NACA 2412 upper surface against the NASA measurements~\cite{nasa}. The second and third columns give incidence and lift; $\theta$ is compared with the measurement between $x/c=0.4$ and 0.7; the growth is the mean $\mathrm{d}\theta/\mathrm{d}x$ from 0.8 to 0.9, or to the $H_{12}=2$ point if that comes first. The first attempt uses the pressure measured at $12.4^\circ$.}
 \label{tab:coupled}
-\setlength{\tabcolsep}{4pt}\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.27\textwidth}cccccc@{}}\toprule
-Edge velocity & $\frac{U_e(0.8)}{U_e(0.9)}$ & $\theta/c$, 0.4--0.7 & $\theta/c$ at 0.8 & $H_{12}$ at 0.8 & aft growth & $H_{12}=2$ at\\\midrule
-Measured wall pressure & \sTwoUratioP & \sTwoMidP & \sTwoThPEight & \sTwoHPEight & \sTwoGrowthP & \sTwoEndP \\
-XFOIL, $\alpha=12.4^\circ$, $C_L=1.50$ & \sTwoUratioA & \sTwoMidA & \sTwoThAEight & \sTwoHAEight & \sTwoGrowthA & \sTwoEndA \\
-XFOIL, $\alpha=\sTwoAlphaCL^\circ$, $C_L=1.33$ & \sTwoUratioB & \sTwoMidB & \sTwoThBEight & \sTwoHBEight & \sTwoGrowthB & \sTwoEndB \\
-SU2 RANS, $\alpha=12.4^\circ$, $C_L=\sTwoSuCLC$ & \sTwoUratioC & \sTwoMidC & \sTwoThCEight & \sTwoHCEight & \sTwoGrowthC & \sTwoEndC \\
-SU2 RANS, $\alpha=\sTwoAlphaCL^\circ$, $C_L=\sTwoSuCLD$ & \sTwoUratioD & \sTwoMidD & \sTwoThDEight & \sTwoHDEight & \sTwoGrowthD & \sTwoEndD \\
-SU2 RANS, $\alpha=11.0^\circ$, $C_L=\sTwoSuCLE$ & \sTwoUratioE & \sTwoMidE & \sTwoThEEight & \sTwoHEEight & \sTwoGrowthE & \sTwoEndE \\
-NASA measurement & -- & -- & 0.00437 & 1.73 & \sTwoGrowthMeas & $\approx\sTwoMeasHtwo$ \\\bottomrule
+\setlength{\tabcolsep}{3.2pt}\begin{tabular}{@{}lcccccccc@{}}\toprule
+Calculation & $\alpha$ & $C_L$ & $\frac{U_e(0.8)}{U_e(0.9)}$ & $\theta$, 0.4--0.7 & $H_{12}(0.8)$ & growth & $H_{12}=2$ at & $C_D$\\\midrule
+First attempt & $12.4^\circ$ & -- & \sTwoUratioP & \sTwoMidP & \sTwoHEightP & \sTwoGrowthP & \sTwoEndP & \sTwoCDP \\
+Outer flow alone & $\sTwoAlphaO^\circ$ & 1.33 & \sTwoUratioO & \sTwoMidO & \sTwoHEightO & \sTwoGrowthO & \sTwoEndO & \sTwoCDO \\
+With interaction & $\sTwoAlphaI^\circ$ & 1.33 & \sTwoUratioI & \sTwoMidI & \sTwoHEightI & \sTwoGrowthI & \sTwoEndI & \sTwoCDI \\
+Same, nominal $\alpha$ & $\sTwoAlphaN^\circ$ & \sTwoCLN & \sTwoUratioN & \sTwoMidN & \sTwoHEightN & \sTwoGrowthN & \sTwoEndN & \sTwoCDN \\
+XFOIL, open te & $\sTwoAlphaX^\circ$ & 1.33 & \sTwoUratioX & \sTwoMidX & \sTwoHEightX & \sTwoGrowthX & \sTwoEndX & \sTwoCDX \\
+NASA measurement & $12.4^\circ$ & 1.33 & -- & -- & 1.73 & \sTwoGrowthMeas & $\approx\sTwoMeasHtwo$ & 0.0192 \\\bottomrule
 \end{tabular}
 \end{table}
 
-With the lift-matched edge velocity, the aft growth rate of $\theta$ rises from \sTwoGrowthP\ (measured wall pressure) to \sTwoGrowthB, against the measured \sTwoGrowthMeas.
-$H_{12}$ follows the measured rise and reaches 2 at $x/c=\sTwoEndB$. The measured layer has $H_{12}=\sTwoMeasHnine$ at $x/c=0.9$ and 2.12 at the observed separation, $x/c=0.925$ (\cite{nasa}, Table~3), so it reaches 2 at about $x/c=\sTwoMeasHtwo$ (\mbHrTwoAt\ from the ratio of the separately plotted thicknesses, depending on the end point). At $x/c=0.8$ the calculation
-is within about 2\% of the measured $\theta$ and 0.03 of $H_{12}$. Upstream it is worse than with the measured pressure: $\theta$ is \sTwoMidB\ against the measurement from $x/c=0.4$ to 0.7, against \sTwoMidP\ before.
-At the nominal incidence the coupled recovery is too strong, and $H_{12}$ reaches 2 already at $x/c=\sTwoEndA$. The comparison of $H_{12}=2$ points is like for like. The observed separation at $x/c=0.925$, from tuft and oil-flow observations at $12.4^\circ$, is a different event.
-NASA's Table~3 gives 1.8--2.2 as the normally expected $H$ at separation, which supports $H_{12}=2$ as the course criterion, although the Ludwieg--Tillmann friction is still positive there.
+\emph{How it helped.} Figure~\ref{fig:coupled} and Table~\ref{tab:coupled} show the effect step by step, at the measured lift. The ported outer flow alone replaces the measured pressure by that of a two-dimensional potential flow. Its recovery is steep enough for the aft growth to double, and $H_{12}$ now reaches 2, but $\theta$ is 13--15\% low over the middle of the chord.
+With the interaction, $\theta$ is within 3\% of the measurement from $x/c=0.4$ to 0.7 and \sTwoThErrEightI\% high at 0.8. Near the trailing edge it grows at \sTwoGrowthI\ up to the predicted separation, against \sTwoGrowthMeas\ measured between 0.8 and 0.9. The calculation continues beyond that point, because the wake needs it, but there the closures are outside their range.
+Two effects can be told apart. The displaced fluid costs lift, so the same lift needs $\sTwoAlphaI^\circ$ instead of $\sTwoAlphaO^\circ$. The potential flow alone at $\sTwoAlphaS^\circ$ already gives $\theta$ within 3\% (\sTwoMidS) over the middle of the chord.
+From $x/c=0.8$ to the separation point, $\theta$ grows at \sTwoShortO\ in the potential flow at $\sTwoAlphaO^\circ$, at \sTwoShortS\ in the potential flow at $\sTwoAlphaS^\circ$ and at \sTwoShortI\ with the interaction. About \sTwoShareAlpha\% of the gain therefore comes from the higher incidence, and the rest from the change of the local pressure by the growing $\delta^*$.
+For $\theta$ the result is closer to the measurement than XFOIL's, although the closures are simpler. This is one case, and errors of opposite sign may contribute to it.
 
-Of the changes tested, the edge velocity is therefore the one that gives the aft growth that the measured wall pressure could not produce. A pressure recovery about as steep as the momentum balance requires,
-which XFOIL produces at the lift-matched incidence (ratio \sTwoUratioB), gives nearly the measured growth with the course closures. This does not validate the closures in
-general, and it does not make the experiment self-consistent. At $\alpha=\sTwoAlphaCL^\circ$, XFOIL's wall pressure is within 0.07 of the measured $C_p$ from $x/c=0.3$ to 0.8 (0.13 at $x/c=0.15$, behind the suction peak),
-but at $x/c=0.9$ it gives $C_p=\sTwoCpNineB$ against the measured $-0.14$. Matching the lift by lowering the incidence 2.1$^\circ$ is a modelling choice, not a demonstrated tunnel or
-three-dimensional correction. Spanwise non-uniformity near maximum lift is one candidate: the two velocity probes, at different spanwise positions, differ by 7--9\% of free
+$H_{12}$ reaches 2 at $x/c=\sTwoEndI$. The measured layer has $H_{12}=\sTwoMeasHnine$ at 0.9 and 2.12 at the observed separation, $x/c=0.925$ (\cite{nasa}, Table~3), so it reaches 2 at about \sTwoMeasHtwo\ (\mbHrTwoAt\ from the ratio of the separately plotted thicknesses). The course criterion for separation, which the first attempt never met, is now met, but early, because $H_{12}$ is about 0.1 too high at $x/c=0.8$.
+The drag is \sTwoPortCDdef\% below the measurement, against 17\% before.
+
+The program also no longer needs a measured pressure. At the nominal incidence it predicts $C_L=\sTwoCLN$, \sTwoLiftOver\% above the measured 1.33, where the potential flow alone is \sTwoLiftOverOff\% above it.
+
+\emph{What remains open.} The measured lift is obtained at an incidence $\sTwoShift^\circ$ below the nominal one. SU2 ($11.0^\circ$) and XFOIL ($\sTwoAlphaX^\circ$, or $\sTwoAlphaXc^\circ$ with a closed trailing edge) also need a reduction, so it is not a property of the simple closures alone. At the nominal incidence the layer is too thick and $H_{12}$ reaches 2 already at $x/c=\sTwoEndN$.
+None of the three calculations reproduces the flat aft pressure: at $x/c=0.9$ the present one gives $C_p=\sTwoCpNineI$, XFOIL $\sTwoCpNineX$ and SU2 $\sTwoCpNineE$, against the measured $\sTwoCpNineP$.
+Lowering the incidence is therefore a modelling choice, not a demonstrated tunnel or three-dimensional correction. Spanwise non-uniformity near maximum lift is one candidate: the two velocity probes, at different spanwise positions, differ by 7--9\% of free
 stream at the aft stations. Tunnel-wall interference is another. Neither is tested here.
 
-\emph{Check with a different method.} XFOIL's edge velocity comes from its own integral boundary layer, so the conclusion above could be an XFOIL artefact.
-The airfoil was therefore also computed with SU2~\cite{su2} (incompressible RANS, Spalart--Allmaras, fully turbulent, 146,000-cell mesh with first-cell height $1.25\times10^{-6}c$ and the far field at 50 chords),
-at $12.4^\circ$, at XFOIL's lift-matched $\sTwoAlphaCL^\circ$ and at $11.0^\circ$, on the same mesh and settings. All three solutions reduce the pressure residual below $10^{-7}$ and the velocity residuals to about $10^{-6.5}$, but settle into a slow
-oscillation, probably from shedding at the blunt trailing edge: $C_L$ varies by \sTwoSuCLspreadD\%, the drag by about \sTwoSuCDspreadD\%, so only lift and wall pressure are used.
-SU2 gives $C_L=\sTwoSuCLC$ at $12.4^\circ$ and \sTwoSuCLD\ at $\sTwoAlphaCL^\circ$. Interpolating these gives about $\sTwoSuAlphaCL^\circ$ for the measured lift, and a run there gives $C_L=\sTwoSuCLE$,
-so SU2 also finds an effective incidence well below nominal. At $11.0^\circ$ its wall pressure matches the measurement within \sTwoCpDiffE\ at $x/c=0.6$ and 0.8. Aft, it gives $C_p=\sTwoCpNineE$ at $x/c=0.9$,
-against the measured $\sTwoCpNineP$ (XFOIL: $\sTwoCpNineB$), and its pressure recovery $U_e(0.8)/U_e(0.9)=\sTwoUratioE$ is again much steeper than the measured \sTwoUratioP.
-The edge velocity used here is the Bernoulli velocity $U_e=\sqrt{1-C_p}$ from SU2's wall pressure, as before, not an edge velocity extracted from the RANS velocity field; $C_p$ is referenced to the
-maximum wall pressure, taken as the stagnation pressure. Driven by it, the unchanged course method grows $\theta$ at \sTwoGrowthE\ near the trailing edge (Table~\ref{tab:coupled}), against \sTwoGrowthP\ with the measured pressure, and reaches $H_{12}=2$ at $x/c=\sTwoEndE$.
-Both two-dimensional calculations therefore agree: at an incidence that approximately matches the lift ($C_L$ within 0.6\%), the aft $\theta$ growth follows from a pressure recovery steeper than the one the wall taps record.
-Neither reproduces the flat aft pressure. The SU2 results come from one grid, with Spalart--Allmaras and fully turbulent flow; an incidence sweep, grid refinement and other turbulence and transition models were not tried.
+The interaction was also tried on the EQH~1260. There the result depends on the laminar separation bubble, which the method replaces by a point. Between 50 and 120 panels per side the drag at $Re=3.2\times10^6$ still changes from \sTwoEqhCdMin\ to \sTwoEqhCdMax, mainly because the point of laminar separation moves, so the interaction is not used for this section; it would need a bubble model that is part of the coupled solution.
 
 \subsection{Summary of the attempts}
 Table~\ref{tab:missing} collects what each change achieved and what it left open.
@@ -400,14 +415,12 @@ Table~\ref{tab:missing} collects what each change achieved and what it left open
 \caption{Assumptions of the first attempt, and what was found when they were relaxed.}\label{tab:missing}
 \begin{tabular}{p{0.3\textwidth}p{0.62\textwidth}}\toprule
 Assumption relaxed & Finding \\\midrule
-Prescribed edge velocity, replaced by one consistent with the boundary layer and the lift & The largest effect on the NACA aft growth: with it, the course closures give nearly the measured growth and reach $H_{12}=2$ at $x/c=\sTwoEndB$ (measured: about \sTwoMeasHtwo). Mid-chord $\theta$ becomes 8--13\% low, and the aft wall pressure is not reproduced. \\
-No bubble length & EQH drag changes about 3--4\% per 0.01$c$ of restart position. Restarting at Mayle's transition completion nearly removes the mean bias, but the bubble's pressure plateau is not modelled. \\
+Prescribed edge velocity, replaced by an outer flow that interacts with the boundary layer (the idea of XFOIL) & The largest effect on the NACA section: the aft growth of $\theta$ rises from \sTwoGrowthP\ to \sTwoGrowthI\ up to the predicted separation (measured \sTwoGrowthMeas) and $H_{12}$ reaches 2 at $x/c=\sTwoEndI$ (measured: about \sTwoMeasHtwo). The measured lift needs a lower incidence, and the aft wall pressure is not reproduced. \\
+No bubble length, replaced by Mayle's and Horton's relations & EQH drag changes about 3--4\% per 0.01$c$ of restart position. Restarting at Mayle's transition completion nearly removes the mean bias, but the bubble's pressure plateau is not modelled. \\
 No transition length & Not applied: the available relation extrapolates beyond its $Tu$ range and the trailing edge. \\
 Two-dimensional flow & Not tested. A candidate for the remaining aft-pressure and mid-chord differences. \\\bottomrule
 \end{tabular}
 \end{table}
-The interaction could be built into the code itself with a panel method whose surface velocity is corrected by $\mathrm{d}(U_e\delta^*)/\mathrm{d}s$ and iterated with the
-integral calculation. That would remove the dependence on XFOIL. Predicting the bubble's pressure plateau would also need a validated bubble model within the interaction.
 
 \section{Discussion: what the boundary-layer variables show}\label{sec:relevance}
 The shape factor $H_{12}$ is the indicator of separation. It is 2.4--2.6 in the favourable laminar region of the EQH section and rises to about 3.5 at laminar separation. In turbulent flow, a rise from 1.4 towards 2 marks the approach to separation.
@@ -415,10 +428,10 @@ The energy shape factor $H_{32}=\delta_3/\theta$ moves in the opposite direction
 
 The momentum thickness $\theta$ determines the drag through the Squire--Young formula. On the EQH section it stays below $3\times10^{-4}c$ over the laminar 73\% of the chord and then grows about sevenfold in the turbulent recovery region, which is why delaying transition reduces the drag.
 The friction coefficient $c_f$ jumps by a factor of about 10 at transition, from 0.0003--0.0004 to about 0.0043 at $Re=3.2\times10^6$ (Figs.~\ref{fig:eqhags} and~\ref{fig:eqhcs}). This is the friction penalty of turbulent flow.
-The displacement thickness $\delta^*$ measures the effect of the layer on the outer flow. Its rapid growth near the trailing edge of the NACA section, which the first attempt misses, is what an interacting calculation feeds back into the pressure. The third attempt shows how much this matters.
+The displacement thickness $\delta^*$ measures the effect of the layer on the outer flow. Its rapid growth near the trailing edge of the NACA section, which the first attempt misses, is what the interacting calculation feeds back into the outer flow. The third attempt shows how much this matters.
 
 \section{Conclusions}\label{sec:concl}
-An integral boundary-layer calculation was developed for airfoils that covers the laminar layer, natural transition with two criteria, transition after laminar separation, the turbulent layer, its separation and the drag. It was verified against analytical and similarity solutions and against a separate implementation, and compared with measurements on two airfoils.
+An integral boundary-layer calculation was developed for airfoils that covers the laminar layer, natural transition with two criteria, transition after laminar separation, the turbulent layer, its separation and the drag. It was verified against analytical and similarity solutions and compared with measurements on two airfoils.
 
 In the first attempt, with the measured pressure, the momentum thickness on the upper surface of the NACA~2412 at $\alpha=12.4^\circ$ agrees with the experiment within about 6\% from $x/c=0.4$ to 0.8, and $\delta^*$ is 9--27\% high. Laminar separation is predicted at $x/c\approx0.013$; the measurements do not locate transition. The turbulent separation observed at $x/c=0.925$ is not predicted, and the drag of \nacaCdSY\ is 17\% low.
 A momentum balance of the measurements shows that, within the bounds of Sec.~\ref{sec:nacaexp}, no closure can repair this in a two-dimensional thin-layer method driven by the measured wall pressure.
@@ -426,8 +439,8 @@ On the EQH~1260, with the theoretical pressure, transition is delayed to 73--76\
 Over $Re=1.9$--$6.0\times10^6$ the former is within $-2\%$ to $+13\%$ of the low-drag values of the smooth metal-skinned model and consistently high above $2.3\times10^6$.
 
 The second attempt restarts the turbulent layer at the end of Mayle's transition region instead of at laminar separation. This reduces the mean error of the EQH drag from \n{\sTwoBiasCls}\% to \n{\sTwoBiasMay}\%, but no single rule fits the whole range of Reynolds number.
-The third attempt drives the NACA calculation with the edge velocity of an interacting calculation at the measured lift. With the same closures it gives nearly the measured growth and reaches $H_{12}=2$ at $x/c=\sTwoEndB$, against about \sTwoMeasHtwo\ measured. The match is not complete: the incidence has to be lowered by about $2^\circ$ and the measured aft pressure is not reproduced, so the physical cause of the difference remains open.
+The third attempt adds what XFOIL has and the course calculation lacks: an outer flow calculated with panels, and its interaction with the boundary layer. With the same closures and at the measured lift, $\theta$ on the NACA section is then within 3\% of the measurement from $x/c=0.4$ to 0.7 and grows at \sTwoGrowthI\ near the trailing edge (measured \sTwoGrowthMeas, \sTwoGrowthP\ in the first attempt). $H_{12}$ reaches 2 at $x/c=\sTwoEndI$, against about \sTwoMeasHtwo\ measured.
+The match is not complete: the incidence has to be lowered by $\sTwoShift^\circ$ and the measured aft pressure is not reproduced, so the physical cause of the difference remains open.
 
-The results are reliable for attached flow with a known pressure distribution. They are least reliable near turbulent separation, where the thin-layer, two-dimensional and prescribed-pressure assumptions fail, and for the location of transition, which depends on correlations and on a free-stream turbulence level that was not reported.
-The next step is to build the interaction into the calculation itself, so that the edge velocity is a result and not an input.
-
+The results are most reliable for attached flow. They are least reliable near turbulent separation, where the thin-layer and two-dimensional assumptions fail, and for the location of transition, which depends on correlations and on a free-stream turbulence level that was not reported.
+The next step is a separation-bubble model inside the interaction, which the EQH section needs.

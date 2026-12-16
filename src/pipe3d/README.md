@@ -1,0 +1,85 @@
+# pipe3d: direct numerical simulation of heated pipe flow at supercritical pressure
+
+The three-dimensional part of pipeFlow (`pipeflow dns`). It solves the flow of a fluid with strongly varying properties in a vertical or gravity-free pipe, without a turbulence
+model. Whether the grid of the heated runs resolves the turbulence near the hot wall has not been shown yet. One C++17 source with OpenMP and FFTW.
+
+## Quick start
+
+    ctest --test-dir build-local -L dns              # test suite, about half a minute
+    verification/check_pipe3d_laminar.sh             # heated laminar CO2 against the 2D solver, 6 to 11 minutes
+    python3 scripts/plot_pipe3d.py                   # figure and numbers of the paper, from the stored averages in cases/pipe3d
+
+    # 1. unheated turbulent pipe (the inflow generator), then 2. the heated pipe fed by it (hours)
+    build-local/pipeflow dns nx=0 ngen=128 nr=64 nt=128 b=2 re=2617 steps=40000 noise=0.6 out=gen
+    build-local/pipeflow dns nx=1024 ngen=128 nr=64 nt=128 b=2 table=cases/sco2/independent/co2_8p57MPa.csv qw=30870 g=-9.81 dt=4e-3 cfl=1.4 passes=2 t_end=350 steps=100000 stat_from=270 restart=gen.ckpt out=caseA
+
+At low Reynolds numbers step 1 can fall back to laminar flow from weak disturbances. Start it at a higher `re` first, then restart at the target. Grids are changed with `regrid.py`.
+
+## State of validation
+
+| Case | Compared with | Result |
+|---|---|---|
+| Exact decay of viscous modes, energy conservation, balances, restart | exact | passed, `test.sh` |
+| Heated laminar CO2, with and without gravity | 2D marching solver of this code | wall temperature within 0.006 K, friction within 0.2% |
+| Unheated turbulent pipe, Re 5234 on the diameter, 576 x 96 x 192 cells | DNS of Pirozzoli et al. (2021) | mean velocity within 1%, peaks of the fluctuations within 2%, friction 1.7% higher |
+| Heated CO2, upward flow (case A) | DNS of He (2021) | wall temperature within 1.0 K RMS; peak 1.2 K higher, 1 D further downstream |
+| Heated CO2, no gravity (case B) | DNS of He (2021) | **does not agree**: wall hotter by up to 8 K at the end of the pipe, cause unknown |
+
+Until case B is explained, treat heated turbulent results as provisional.
+
+## Equations
+
+Low Mach number: properties depend on enthalpy only, at one pressure, from a table. Lengths are in pipe radii, velocities in inlet bulk velocities, density, viscosity and
+conductivity relative to the inlet, enthalpy in 1e5 J/kg above the inlet.
+
+    d rho/dt + div(G) = 0,  G = rho u
+    dG/dt + div(G u) = -grad p + div(2 mu (S - div(u)/3)) / Re + (rho - 1) g
+    rho dh/dt = h div(G) - div(G h) + div(k grad T) / (Re Pr)
+
+In these equations `T` stands for `cp_in (T - T_in) / 1e5` and `g` for `g R / U_in^2`; the option `g` is in m/s2. `Re` uses the radius (half the usual diameter value). Left out: viscous heating, pressure work, radiation, wall conduction, the effect of pressure drop on properties.
+
+## Method
+
+- Cylindrical staggered grid, uniform in x and theta, tanh-clustered to the wall (`b`). Second-order central differences; the axis is crossed, not excluded.
+- Three-stage low-storage Runge-Kutta; theta-diffusion implicit (Crank-Nicolson) for r < `rimp`. Pressure: FFT in theta and x, tridiagonal in r, exact to rounding.
+- Advected enthalpy: Koren limiter (`adv=koren`). Central differences (`adv=central`) create fluid colder than the inlet at sharp fronts and leave the property table.
+- Thermal expansion: div G = -(d rho/dh)(dh/dt) at the end of each sub-step (`drho=rate`). Density differences (`drho=step`) lose about 1% of the wall heat at dt = 4e-3.
+- Conduction through the integral K(h) of k/cp, which follows the variation of cp between two cells; its accuracy is that of the table and of the grid. Uniform heat flux from z = 0; convective outlet.
+
+## Options (key=value; unknown keys are refused)
+
+| | |
+|---|---|
+| `nx ngen nr nt` | cells: heated pipe, periodic generator, radius, circumference. `nx=0`: generator alone; `ngen=0`: parabolic inflow |
+| `lx lgen b` | lengths in radii (default 80/1024 per cell); wall clustering |
+| `dt cfl t_end steps` | time step, or its upper limit when `cfl` > 0 (then also kept within the diffusion limit; 1.0 is a sensible value); end time; largest number of steps |
+| `table tin qw g radius` | property table, inlet temperature (K), wall heat flux (W/m2), gravity along the flow (-9.81: upward), radius (m) |
+| `re` | Reynolds number on the radius |
+| `stat_from stat_every` | start time of the averages and steps between samples |
+| `ckpt restart resume` | steps between checkpoints; start from one; `resume=1` also continues its averages |
+| `log clipmax` | steps between log lines; largest excursion from the table before the run stops |
+| `adv drho rimp noise laminar` | schemes (above); start-up disturbances |
+
+SIGTERM makes the run finish its step, save and stop.
+
+## Output
+
+`OUT_pipe_wall.csv` (wall and bulk temperature, shear, along x), `OUT_pipe_profiles.csv` (averages and products for turbulent stresses and heat fluxes), the same with `_gen` for the
+generator, `OUT_history.csv`, `OUT.ckpt` with `.gen` and `.pipe` (averages). Watch these in the log: `cfl` below about 1.5, `div` at rounding level, `clip` 0, `cold` 0, `lost: heat` near 0%.
+
+`heat_transfer.py OUT TABLE.csv` turns the averages into Nusselt number, friction factor and the radial heat flux split into turbulence, mean flow and conduction. `graetz.py` compares a laminar run with
+the exact entrance solution: Nusselt number within 0.3% for z/D > 1, friction within 0.1% (32 rings).
+
+`budget.py OUT` gives the budget of turbulent kinetic energy in the unheated pipe and compares it with the published one (turbulent transport is the remainder, not measured separately).
+
+## Known limits
+
+- The friction of the unheated pipe is about 4% above the published value on the grid of the heated runs. Use the finer grid when friction matters.
+- Fields converge with first order in dt, with a small constant (3e-5 of h at dt = 4e-3).
+- One shared-memory node only. Uniform wall heat flux only. Used only for CO2 at 8.57 MPa so far. `make_table.py` makes tables for other pressures and fluids
+  (needs CoolProp; supercritical pressure only).
+## What a run stores
+- `OUT.ckpt`: the latest complete field; `keep=M` also keeps every M-th one as `OUT.t<time>.ckpt` (0.4 GB on 1024 x 64 x 128 cells).
+- `series=N`: `OUT_series.bin`, every N steps for every cross-section: mean and rms wall temperature, wall shear, bulk enthalpy, mass flux, turbulence energy, shear stress, centre velocity (33 kB per sample at nx=1024).
+- `frames=N`: complete fields in single precision for pictures and video.
+- `OUT_settings.txt`: build and all options of each start; `OUT_history.csv`, `OUT_pipe_wall.csv`, `OUT_pipe_profiles.csv`: friction history and running averages.
