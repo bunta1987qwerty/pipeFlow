@@ -39,4 +39,20 @@ for c, g, col, ls, lab in (("A", "Up", "#e8641b", "-", "upward flow"), ("B", "No
 ax[2].set_xlim(0, 40); ax[2].set_xlabel("$x/D$"); ax[2].set_ylabel("wall temperature [°C]"); ax[2].legend(loc="lower right", ncol=2)
 for a, l, t in zip(ax, "abc", ("unheated: mean velocity", "unheated: fluctuations", "heated CO$_2$")): a.set_title(f"({l}) {t}", loc="left", fontsize=8.5)
 fig.tight_layout(); fig.savefig(OUT / "figures/direct_simulation.pdf"); plt.close(fig)
+# the advection scheme of the enthalpy, on two grids
+def wall(name):   # copies, averaged over one diameter in x
+    p = load(C / f"heated_{name}.csv"); z = p["x_over_d"]; w = int(round(.5 / (z[1] - z[0]))); i = np.arange(len(z)); a, b = np.maximum(i - w, 0), np.minimum(i + w + 1, len(z)); T = [p[k] - 273.15 for k in p if k.startswith("T_wall_")]
+    return np.array([np.interp(zz, z, (S[b] - S[a]) / (b - a)) for S in (np.r_[0, np.cumsum(t)] for t in T)])
+fig, ax = plt.subplots(1, 2, figsize=(6.6, 2.8), sharey=True); q = (zz >= 1) & (zz <= 38); big = lambda d: f"{np.max(np.abs(d[q])):.0f}"
+for a, c, g, t in zip(ax, "AB", ("Up", "No"), ("(a) upward flow", "(b) no gravity")):
+    S = {k: wall(f"{c}_{k}") for k in ("base", "coarse", "base_central", "coarse_central")}; m = {k: v.mean(0) for k, v in S.items()}; he = load(root / f"cases/sco2/independent/he2021_dns_{c}.csv"); s = he["z_over_d"] >= 1
+    for k, col, ls, lab in (("base", "#0b3c86", "-", "limited"), ("coarse", "#0b3c86", (0, (4, 1.8)), "limited, coarser grid"), ("base_central", "#e8641b", "-", "central"), ("coarse_central", "#e8641b", (0, (4, 1.8)), "central, coarser grid")): a.plot(zz, m[k], color=col, ls=ls, lw=1.5, label=lab)
+    a.plot(he["z_over_d"], he["T_wall_c"], "o", ms=3.6, mfc="white", mec=INK, mew=.9, label="He (2021)"); a.set_xlim(0, 40); a.set_xlabel("$x/D$"); a.set_title(t, loc="left", fontsize=8.5)
+    V[f"tThreeGapBase{g}"], V[f"tThreeGapCoarse{g}"] = big(m["base"] - m["base_central"]), big(m["coarse"] - m["coarse_central"]); V[f"tThreeGridLim{g}"], V[f"tThreeGridCen{g}"] = big(m["base"] - m["coarse"]), big(m["base_central"] - m["coarse_central"])
+    V[f"tThreeRmsCen{g}"] = f"{np.sqrt(np.mean((np.interp(he['z_over_d'][s], zz, m['base_central']) - he['T_wall_c'][s]) ** 2)):.1f}"
+    if c == "A": pk = [np.argmax(np.where(q, v, 0)) for v in m.values()]; tp = [v[i] for v, i in zip(m.values(), pk)]; V.update(tThreePeakLow=f"{min(tp):.0f}", tThreePeakHigh=f"{max(tp):.0f}", tThreePeakAtLow=f"{zz[min(pk)]:.0f}", tThreePeakAtHigh=f"{zz[max(pk)]:.0f}"); assert all(v[i] - v[i:][zz[i:] <= 38].min() >= 1 for v, i in zip(m.values(), pk))
+    z5 = (zz >= 5) & (zz <= 38); d = (m["base"] - m["coarse"], m["base_central"] - m["coarse_central"])
+    if c == "B": assert all((np.maximum.accumulate(v[q]) - v[q]).max() < 1 for v in m.values()), "text: no peak without gravity"
+    if c == "B": assert all((x[z5] > 0).all() for x in d) and ((m["base"] - m["base_central"])[z5] < (m["coarse"] - m["coarse_central"])[z5]).all(), "text: both schemes hotter and closer on the finer of the two grids"
+ax[0].set_ylabel("wall temperature [°C]"); h, l = ax[0].get_legend_handles_labels(); fig.legend(h, l, loc="lower center", ncol=5, bbox_to_anchor=(.5, -.07), columnspacing=1.2); fig.tight_layout(); fig.savefig(OUT / "figures/direct_schemes.pdf"); plt.close(fig)
 (OUT / "pipe3d_values.tex").write_text("".join(f"\\newcommand{{\\{k}}}{{\\ensuremath{{{v}}}}}\n" for k, v in sorted(V.items()))); print("\n".join(f"{k}={v}" for k, v in sorted(V.items())))

@@ -22,10 +22,10 @@ At low Reynolds numbers step 1 can fall back to laminar flow from weak disturban
 | Exact decay of viscous modes, energy conservation, balances, restart | exact | passed, `test.sh` |
 | Heated laminar CO2, with and without gravity | 2D marching solver of this code | wall temperature within 0.006 K, friction within 0.2% |
 | Unheated turbulent pipe, Re 5234 on the diameter, 576 x 96 x 192 cells | DNS of Pirozzoli et al. (2021) | mean velocity within 1%, peaks of the fluctuations within 2%, friction 1.7% higher |
-| Heated CO2, upward flow (case A) | DNS of He (2021) | wall temperature within 1.0 K RMS; peak 1.2 K higher, 1 D further downstream |
-| Heated CO2, no gravity (case B) | DNS of He (2021) | **does not agree**: wall hotter by up to 8 K at the end of the pipe, cause unknown |
+| Heated CO2, upward flow (case A) | DNS of He (2021) | peak reproduced; wall temperature within 1.0 K RMS with the limited scheme, 1.8 K with the central one, which differ from each other by up to 5 K |
+| Heated CO2, no gravity (case B) | DNS of He (2021) | **does not agree** with the limited scheme: wall hotter by up to 8 K. The central scheme is up to 11 K colder (1.2 K RMS from He) but leaves the physical range |
 
-Until case B is explained, treat heated turbulent results as provisional.
+The heated turbulent wall temperature depends on the scheme for the advected enthalpy (`adv`) by several kelvin on the grids used so far (1024 x 64 x 128 cells and 1.6 times coarser). The gap narrows slowly with refinement. Treat heated turbulent results as provisional: the enthalpy field is not resolved yet.
 
 ## Equations
 

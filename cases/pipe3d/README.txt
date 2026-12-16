@@ -3,6 +3,8 @@ unheated_{fine,base}_profiles.csv   periodic pipe of 30 radii, averages in time,
 unheated_{fine,base}_history.csv    wall shear stress of the same runs (tau_gen, in rho U^2)
 heated_{A,B}_base.csv               heated pipe of 40 diameters, 1024 x 64 x 128 cells, with (A) and without (B) gravity: wall temperature [K] and bulk enthalpy rise [1e5 J/kg]
                                     of four copies started from different turbulence, t = 270 to 350
+heated_{A,B}_base_central.csv       the same continued with central differences for the enthalpy (adv=central clipmax=10), t = 370 to 450; two copies of A, four of B
+heated_{A,B}_coarse{,_central}.csv  both schemes on 640 x 40 x 80 cells (ngen=80, dt=8e-3 cfl=1.2), started from the fields at t = 350, averaged over t = 390 to 470, two copies each
 Options of the runs (pipeflow dns ...):
   unheated, finer grid   nx=0 ngen=576 lgen=30 nr=96 nt=192 b=2.0 re=2617 dt=2.5e-3 t_end=450 stat_from=380 stat_every=20 restart=...
   unheated, base grid    nx=0 ngen=384 lgen=30 nr=64 nt=128 b=2.0 re=2617 dt=4e-3 t_end=440 stat_from=320 stat_every=20 restart=...
