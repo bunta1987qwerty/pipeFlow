@@ -27,5 +27,6 @@ export -f one
 done
 for q in 20000 23000 30000; do echo "sst-gktime $q upward --turbulence sst --cells 600 --develop 100 --buoyancy-production 1 --buoyancy-time-factor 11.111111"; done   # k/epsilon instead of 1/omega
 echo "sst-n2000 30000 upward --turbulence sst --cells 2000 --develop 100"
+echo "sst-gk-n2000 30000 upward --turbulence sst --cells 2000 --develop 100 --buoyancy-production 1"
 echo "sarho-n400 30000 upward --turbulence sa --density-correction 1 --cells 400 --develop 100"
 echo "sarho-conv0-n400 30000 upward --turbulence sa --density-correction 1 --cells 400 --develop 100 --turbulence-convection 0"; } | xargs -P "${JOBS:-16}" -L 1 bash -c 'one "$@"' _

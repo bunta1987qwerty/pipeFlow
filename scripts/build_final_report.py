@@ -41,7 +41,7 @@ tables = [("NACA 2412 upper surface, $Re=2.2\\times10^6$, $\\alpha=12.4^\\circ$"
           ("EQH 1260, $Re=3.2\\times10^6$, Abu-Ghannam \\& Shaw", "eqh_ags_3200000")]
 out = [r"Profiles are sampled every $0.02c$ downstream of the leading edge, together with the first and last station of each branch "
        r"(L = laminar, T = turbulent). The full-resolution profiles, at a surface step of $0.0005c$, "
-       r"are written by the program of Appendix~\ref{app:code}. A dash marks a quantity that is undefined there, such as $H_{12}$ at laminar separation."]
+       r"are written by the program of Appendix~\ref{app:code}. A dash marks a quantity that the method does not supply there, such as $H_{12}$ at laminar separation."]
 for title, name in tables:
     out += [r"\subsection*{" + title + "}", r"\scriptsize\setlength{\tabcolsep}{3pt}",
             r"\begin{longtable}{c" + "r" * len(FIELDS) + "}", r"\toprule & " + " & ".join(h for _, h in FIELDS) + r"\\\midrule\endhead"]

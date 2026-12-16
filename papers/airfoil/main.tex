@@ -53,7 +53,12 @@ The central relation is von K\'arm\'an's momentum integral equation,
 H_{12}=\frac{\delta^*}{\theta},\qquad c_f=\frac{\tau_w}{\tfrac12\rho U_e^2}.
 \label{eq:vk}
 \end{equation}
-It is exact for two-dimensional steady boundary layers; all approximation enters through $H_{12}$ and $c_f$.
+Here $U_e$ is the velocity at the edge of the layer and $\theta$ its momentum thickness. With the displacement thickness $\delta^*$ and the kinetic-energy thickness $\delta_3$ it is defined by the velocity profile $u(y)$,
+\begin{equation}
+\delta^*=\int_0^\infty\Big(1-\frac{u}{U_e}\Big)dy,\qquad \theta=\int_0^\infty\frac{u}{U_e}\Big(1-\frac{u}{U_e}\Big)dy,\qquad \delta_3=\int_0^\infty\frac{u}{U_e}\Big(1-\frac{u^2}{U_e^2}\Big)dy,
+\end{equation}
+and $\delta_{99}$ is the distance from the wall at which $u=0.99\,U_e$.
+Equation~(\ref{eq:vk}) is exact for two-dimensional steady boundary layers; all approximation enters through $H_{12}$ and $c_f$.
 Pohlhausen~\cite{pohlhausen} closed it with a quartic laminar profile. Thwaites~\cite{thwaites} correlated exact
 solutions with the single parameter $\lambda=(\theta^2/\nu)\,dU_e/ds$, which gives a closed-form quadrature for the
 laminar layer (Sec.~\ref{sec:lam}). For turbulent layers Head~\cite{head} introduced the entrainment equation,
@@ -178,7 +183,7 @@ Drag & About 0.0192 (polar with grit, at the measured lift) & \nacaCdSY\ (Squire
 \label{fig:naca}
 \end{figure}
 \begin{table}[!htbp]\centering\renewcommand{\baselinestretch}{1.1}\small
-\caption{NACA 2412 upper surface. The experimental values are read separately from the three published plots, so the plotted $H_{12}$ and the ratio $\delta^*/\theta$ (\mbHrEight\ at $x/c=0.8$, \mbHrNine\ at 0.9) differ.}
+\caption{NACA 2412 upper surface. The experimental values are read separately from the three published plots, so the plotted $H_{12}$ and the ratio $\delta^*/\theta$ (\mbHrEight\ at $x/c=0.8$, \mbHrNine\ at 0.9) differ.}\label{tab:nacaval}
 \begin{tabular}{lcccccc}\toprule
  & \multicolumn{3}{c}{$x/c=0.8$} & \multicolumn{3}{c}{$x/c=0.9$}\\
  & $\theta/c$ & $\delta^*/c$ & $H_{12}$ & $\theta/c$ & $\delta^*/c$ & $H_{12}$\\\midrule
@@ -186,7 +191,7 @@ Present method & \nacaThetaEight & \nacaDsEight & \nacaHEight & \nacaThetaNine &
 NASA CR-197497 & 0.00437 & 0.00750 & 1.73 & 0.00634 & 0.01161 & 1.99\\\bottomrule
 \end{tabular}
 \end{table}
-The predicted $\theta$ follows the measurement within about 6\% from $x/c=0.4$ to 0.8 (Fig.~\ref{fig:naca}). Closer to the leading edge, the plotted thicknesses lie almost on the zero
+The predicted $\theta$ follows the measurement within about 6\% from $x/c=0.4$ to 0.8 (Fig.~\ref{fig:naca}; Table~\ref{tab:nacaval} gives the values at 0.8 and 0.9). Closer to the leading edge, the plotted thicknesses lie almost on the zero
 axis, and the readings are not reliable: at $x/c=0.1$ the read $\delta^*$ is smaller than $\theta$, which is impossible. The predicted $\delta^*$ is 9--27\% high between 0.4 and 0.8, because the predicted $H_{12}$ is higher. The model's
 $H_{12}$ is about 0.1--0.3 higher than the measurement before $x/c=0.6$. This is expected, because the turbulent layer starts at $H_{12}=1.4$ at the leading-edge separation
 rather than with the fuller profile produced by the grit. Because the bubble length is neglected, the turbulent layer starts slightly early. Beyond $x/c=0.8$ the measured layer grows rapidly towards separation, but the
@@ -252,7 +257,7 @@ transition only indirectly, from measured drag (about $0.82c$ at the drag minimu
 low-turbulence tunnel. It is an assumption, and it lies below the 0.3--5\% range of the experiments from which Abu-Ghannam and Shaw derived their correlation, so the predicted natural transition is an extrapolation; for comparison, the Wichita tunnel used for the NACA test was later measured at about 0.07\%. Figures~\ref{fig:tu}
 and~\ref{fig:dragre} show the sensitivity to this choice.
 \begin{table}[!htbp]\centering\renewcommand{\baselinestretch}{1.1}\small
-\caption{EQH 1260 drag at $Re=3.2\times10^6$.}
+\caption{EQH 1260 drag at $Re=3.2\times10^6$.}\label{tab:eqhdrag}
 \begin{tabular}{lc}\toprule
  & $C_D$\\\midrule
 Cebeci--Smith (turbulent from laminar separation) & \eqhCdCs\\
@@ -260,7 +265,7 @@ Abu-Ghannam \& Shaw ($Tu=\eqhTu\%$) & \eqhCdAgs\\
 Measured, Fage \& Walker Table 4 (wall-corrected) & 0.00371\\\bottomrule
 \end{tabular}
 \end{table}
-Both predictions lie above the measurement, Cebeci--Smith by 2\% and Abu-Ghannam \& Shaw by 11\%. The difference between them is the transition location: $x/c\approx\eqhLamSep$ (Cebeci--Smith, at laminar separation) against
+Both predictions in Table~\ref{tab:eqhdrag} lie above the measurement, Cebeci--Smith by 2\% and Abu-Ghannam \& Shaw by 11\%. The difference between them is the transition location: $x/c\approx\eqhLamSep$ (Cebeci--Smith, at laminar separation) against
 \eqhAgsTrans\ (Abu-Ghannam \& Shaw, natural transition). Both start the fully turbulent layer at the transition onset, neglecting the transition length and the bubble, which biases the drag upward.\ Sec.~\ref{sec:beyond} tests this: restarting at the end of Mayle's transition region removes the mean bias over the Reynolds-number range, though not the individual errors.
 
 Fage and Walker's Tables 4 and 5 give measured drag over a range of Reynolds numbers, which is a stronger test than a single point
@@ -318,13 +323,17 @@ with $Re_{\theta s}$ the momentum-thickness Reynolds number at separation. This 
 The turbulent calculation starts at transition completion with the momentum thickness at separation.
 
 \emph{Horton-type reattachment.} From Mayle's onset, a Horton-type relation~\cite{horton,rug} finds reattachment and the momentum-thickness growth across the
-turbulent part of the bubble. The coefficients follow the formulation in~\cite{rug}, Eqs.~2.30--2.31. That formulation assumes a pressure plateau over the bubble.
+turbulent part of the bubble. The coefficients follow the formulation in~\cite{rug}, Eqs.~2.30--2.31,
+\begin{equation}
+\frac{\ell_2}{\theta_s}=\frac{85.23\,(1-g)}{g^4-0.497},\qquad \frac{\theta_r}{\theta_s}=\frac{1}{g^3}+0.0058\,\frac{\ell_2}{\theta_s}\,\frac{1-g^4}{g^3(1-g)},\qquad g=\frac{U_{e,r}}{U_{e,s}},
+\end{equation}
+with $\ell_2$ the length of the turbulent part and $s$ and $r$ for separation and reattachment. Reference~\cite{rug} prints $4g$ in place of $g^4$ in the first equation. The fourth power is used here, because it makes the two equations consistent: if the edge velocity falls linearly over $\ell_2$ and $(\theta/U_e)\,dU_e/ds$ has the constant value $-0.0059$ at reattachment, the form of Horton's criterion, the second equation leads to the first one with $g^4$, and its two constants are reproduced to within 0.3\%. With $4g$ they are not. The original derivation was not available for comparison. For $g^4\le0.497$ the relation has no reattachment; this does not occur here. The formulation assumes a pressure plateau over the bubble.
 Here it is applied with the unperturbed prescribed edge velocity, a modification of the original.
 
 At $Re=3.2\times10^6$ the three treatments restart the turbulent layer at
 $s/c=\sTwoClsRestartS$ (course calculation, at separation), \sTwoHorRestartS\ (Horton-type) and \sTwoMayRestartS\ (Mayle completion), with
 $\theta/c\times10^4=\sTwoClsRestartTh$, \sTwoHorRestartTh\ and \sTwoMayRestartTh. With the falling prescribed edge velocity, the Horton-type relation reattaches almost at
-Mayle's onset and adds only about 1\% to $\theta$. The three calculations therefore differ mainly in where the turbulent layer starts, not in a momentum loss across the bubble.
+Mayle's onset and adds only \sTwoHorGrow\% to $\theta$. The three calculations therefore differ mainly in where the turbulent layer starts, not in a momentum loss across the bubble.
 The drag changes by \n{\sTwoMayVsCls}\% (Mayle) and \n{\sTwoHorVsCls}\% (Horton-type) relative to the course calculation, about \n{\sTwoDragPerSHor}\% (Horton-type) to \n{\sTwoDragPerS}\% (Mayle) for each 0.01$c$ that the restart moves downstream.
 
 \begin{figure}[!htbp]\centering
@@ -425,7 +434,7 @@ NASA measurement & $12.4^\circ$ & 1.33 & -- & -- & 1.73 & \sTwoGrowthMeas & $\ap
 \emph{How it helped.} Figure~\ref{fig:coupled} and Table~\ref{tab:coupled} show the effect step by step, at the measured lift. The ported outer flow alone replaces the measured pressure by that of a two-dimensional potential flow. Its recovery is steep enough for the aft growth to double, and $H_{12}$ now reaches 2, but $\theta$ is 13--15\% low over the middle of the chord.
 With the interaction, $\theta$ is within 3\% of the measurement from $x/c=0.4$ to 0.7 and \sTwoThErrEightI\% high at 0.8. Near the trailing edge it grows at \sTwoGrowthI\ up to the predicted separation, against \sTwoGrowthMeas\ measured between 0.8 and 0.9. The calculation continues beyond that point, because the wake needs it, but there the closures are outside their range.
 Two effects can be told apart. The displaced fluid costs lift, so the same lift needs $\sTwoAlphaI^\circ$ instead of $\sTwoAlphaO^\circ$. The potential flow alone at $\sTwoAlphaS^\circ$ already gives $\theta$ within 3\% (\sTwoMidS) over the middle of the chord.
-From $x/c=0.8$ to the separation point, $\theta$ grows at \sTwoShortO\ in the potential flow at $\sTwoAlphaO^\circ$, at \sTwoShortS\ in the potential flow at $\sTwoAlphaS^\circ$ and at \sTwoShortI\ with the interaction. About \sTwoShareAlpha\% of the gain therefore comes from the higher incidence, and the rest from the change of the local pressure by the growing $\delta^*$.
+Over one and the same stretch, from $x/c=0.8$ to the point where the calculation with the interaction separates ($x/c=\sTwoEndI$), $\theta$ grows at \sTwoShortO\ in the potential flow at $\sTwoAlphaO^\circ$, at \sTwoShortS\ in the potential flow at $\sTwoAlphaS^\circ$ and at \sTwoShortI\ with the interaction. About \sTwoShareAlpha\% of the gain therefore comes from the higher incidence, and the rest from the change of the local pressure by the growing $\delta^*$. (The growth rates in Table~\ref{tab:coupled} extend to each calculation's own end point and therefore differ.)
 For $\theta$ the result is closer to the measurement than XFOIL's, although the closures are simpler. This is one case, and errors of opposite sign may contribute to it.
 
 $H_{12}$ reaches 2 at $x/c=\sTwoEndI$. The measured layer has $H_{12}=\sTwoMeasHnine$ at 0.9 and 2.12 at the observed separation, $x/c=0.925$ (\cite{nasa}, Table~3), so it reaches 2 at about \sTwoMeasHtwo\ (\mbHrTwoAt\ from the ratio of the separately plotted thicknesses). The course criterion for separation, which the first attempt never met, is now met, but early, because $H_{12}$ is about 0.1 too high at $x/c=0.8$.
@@ -438,7 +447,7 @@ None of the three calculations reproduces the flat aft pressure: at $x/c=0.9$ th
 Lowering the incidence is therefore a modelling choice, not a demonstrated tunnel or three-dimensional correction. Spanwise non-uniformity near maximum lift is one candidate: the two velocity probes, at different spanwise positions, differ by 7--9\% of free
 stream at the aft stations. Tunnel-wall interference is another. Neither is tested here.
 
-The interaction was also tried on the EQH~1260. There the result depends on the laminar separation bubble, which the method replaces by a point. Between 50 and 120 panels per side the drag at $Re=3.2\times10^6$ still changes from \sTwoEqhCdMin\ to \sTwoEqhCdMax, mainly because the point of laminar separation moves, so the interaction is not used for this section; it would need a bubble model that is part of the coupled solution.
+The interaction was also tried on the EQH~1260. There the result depends on the laminar separation bubble, which the method replaces by a point. Between 50 and 120 panels per side the drag at $Re=3.2\times10^6$ still changes from \sTwoEqhCdMin\ to \sTwoEqhCdMax, mainly because the point of laminar separation moves. With some numbers of panels the iteration even converges to a slightly different flow on the two sides of this symmetric section, with a lift coefficient of up to \sTwoEqhCLmax\ instead of zero. The solution is thus not unique, and the interaction is not used for this section; it would need a bubble model that is part of the coupled solution.
 
 \subsection{Summary of the attempts}
 Table~\ref{tab:missing} collects what each change achieved and what it left open.
@@ -447,7 +456,7 @@ Table~\ref{tab:missing} collects what each change achieved and what it left open
 \begin{tabular}{p{0.3\textwidth}p{0.62\textwidth}}\toprule
 Assumption relaxed & Finding \\\midrule
 Prescribed edge velocity, replaced by an outer flow that interacts with the boundary layer (the idea of XFOIL) & The largest effect on the NACA section: the aft growth of $\theta$ rises from \sTwoGrowthP\ to \sTwoGrowthI\ up to the predicted separation (measured \sTwoGrowthMeas) and $H_{12}$ reaches 2 at $x/c=\sTwoEndI$ (measured: about \sTwoMeasHtwo). The measured lift needs a lower incidence, and the aft wall pressure is not reproduced. \\
-No bubble length, replaced by Mayle's and Horton's relations & EQH drag changes about 3--4\% per 0.01$c$ of restart position. Restarting at Mayle's transition completion nearly removes the mean bias, but the bubble's pressure plateau is not modelled. \\
+No bubble length, replaced by Mayle's and Horton's relations & EQH drag changes by \n{\sTwoDragPerSHor}\% to \n{\sTwoDragPerS}\% per 0.01$c$ of restart position. Restarting at Mayle's transition completion nearly removes the mean bias, but the bubble's pressure plateau is not modelled. \\
 No transition length & Not applied: the available relation extrapolates beyond its $Tu$ range and the trailing edge. \\
 Two-dimensional flow & Not tested. A candidate for the remaining aft-pressure and mid-chord differences. \\\bottomrule
 \end{tabular}

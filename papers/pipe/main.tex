@@ -112,7 +112,7 @@ solver is within \n{\sThrTurbErrMin}\% to \n{\sThrTurbErrMax}\% of Prandtl's smo
 \label{fig:dns}
 \end{figure}
 Prandtl's law is itself a fit to experiments, and recent DNS falls 1.3--2.6\% below it for $Re_b\ge4.4\times10^4$ (slightly above it at lower $Re_b$)~\cite{pirozzoli21,pirozzoli24}. The fully developed state was therefore also compared with the open DNS database of
-Pirozzoli \emph{et al.}~\cite{dnsdb}, at the DNS Reynolds numbers (Fig.~\ref{fig:dns}). For $Re_b=17{,}000$ to $\sThrDnsReMax$ ($Re_\tau\approx500$--$12{,}000$) the friction factor is within
+Pirozzoli \emph{et al.}~\cite{dnsdb}, at the DNS Reynolds numbers (Fig.~\ref{fig:dns}). With the friction velocity $u_\tau=(\tau_w/\rho)^{1/2}$, the wall units are $U^+=U/u_\tau$ and $y^+=yu_\tau/\nu$, and $Re_\tau=Ru_\tau/\nu$. For $Re_b=17{,}000$ to $\sThrDnsReMax$ ($Re_\tau\approx500$--$12{,}000$) the friction factor is within
 \n{\sThrDnsFerrMin}\% to \n{\sThrDnsFerrMax}\% of the DNS and the centreline velocity within \n{\sThrDnsUcErrMin}\% to \n{\sThrDnsUcErrMax}\%. The mean profile agrees within \sThrDnsDUmax\ in $U^+$
 everywhere from $y^+=1$ to the axis, including the buffer layer, where van Driest damping sets the profile. At $Re_b=5300$ ($Re_\tau\approx180$) the friction is \n{\sThrDnsFerrLow}\% high and the centreline velocity
 \n{\sThrDnsUcErrLow}\% high: at this Reynolds number there is almost no logarithmic layer, and a mixing length calibrated for it is least suitable. For fully developed flow above
@@ -234,7 +234,7 @@ SA and SA-$\rho$ show the measured pattern, no peak at 20 and two peaks at 23~kW
 \subsection{Comparison with the earlier study, and numerical error}
 These results agree in kind with those of Otero Rodriguez \emph{et al.}~\cite{otero}: SST does not deteriorate at 23~kW/m$^2$, SA does, and the outcome is sensitive to $Pr_t$. There are two differences. Here MK-$\rho$ deteriorates at 23~kW/m$^2$, and the SST peak at 30~kW/m$^2$ lies downstream of the measured one, not upstream. The calculations differ in the solver (theirs is elliptic), the inlet and the property tables, and which of these is responsible was not established.
 
-Refining the radial grid from 250 to 400 cells changes the MK-$\rho$ peak at 30~kW/m$^2$ by \sFourMkGrid~K and the SA-$\rho$ wall temperature by at most \tSaGrid~K. The SST peak with $Pr_t=0.9$ converges slowly: it is \tSstCells~$^\circ$C with 250, 400, 600 and 900 cells. With 2000 cells it is \tSstFine~$^\circ$C, so the 600-cell value used here is at least \tSstOver~K too high, and its agreement with the measured height carries no weight. This does not affect the conclusions, which rest on differences of 10~K and more.
+Refining the radial grid from 250 to 400 cells changes the MK-$\rho$ peak at 30~kW/m$^2$ by \sFourMkGrid~K and the SA-$\rho$ wall temperature by at most \tSaGrid~K. The SST peak with $Pr_t=0.9$ converges slowly: it is \tSstCells~$^\circ$C with 250, 400, 600 and 900 cells. With 2000 cells it is \tSstFine~$^\circ$C, so the 600-cell value used here is at least \tSstOver~K too high, and its agreement with the measured height carries no weight. With $G_k$ the SST peak falls in the same way, from \tSstGk\ to \tSstGkFine~$^\circ$C with 2000 cells. This does not affect the conclusions, which rest on differences of 10~K and more.
 Conduction along the tube wall, which is neglected, would lower the calculated peaks by \sFourWallDropSarho\ to \sFourWallDropMkrho~K for a 2~mm steel wall (Appendix~\ref{sec:estimates}), so it does not explain the overshoot.
 
 \section{Effect of buoyancy on the shear stress and the turbulence}\label{sec:shear}
@@ -496,7 +496,7 @@ The Irrenfried--Steiner form of $Pr_t$ reduces the error at low Prandtl number. 
 \section{Turbulence models}\label{sec:models}
 The equations follow the open implementation of Ref.~\cite{ranschannel} for fully developed flow. Here they are implemented in the marching form and coupled to the variable-property energy equation.
 
-\paragraph*{Equations.} Each turbulence scalar $\phi$ obeys, in the parabolized form of the momentum equation,
+\paragraph*{Equations.} Without density correction each turbulence scalar $\phi$ of MK and SST obeys, in the parabolized form of the momentum equation,
 \begin{equation}
 \rho u\frac{\partial\phi}{\partial x}+\rho v\frac{\partial\phi}{\partial r}=\frac{1}{r}\frac{\partial}{\partial r}\Big[r\Big(\mu+\frac{\mu_t}{\sigma_\phi}\Big)\frac{\partial\phi}{\partial r}\Big]+P_\phi-D_\phi .
 \end{equation}
@@ -508,7 +508,7 @@ $C_\mu=0.09$, $C_{\varepsilon1}=1.4$, $C_{\varepsilon2}=1.8$, $\sigma_k=1.4$, $\
 The reference code uses $\nu k_1/y_1^2$. With $y_1^+<0.2$, in the cases tested switching between the two changes the constant-property MK friction by at most 0.04\% ($Re_b=5300$ and 44{,}000) and the MK-$\rho$ 30~kW/m$^2$ peak (250 cells) by 0.004~K.
 For SST ($\phi=k,\omega$), $\mu_t=\rho k/\max(\omega,|\partial u/\partial r|F_2/a_1)$, $D_k=\beta^*\rho k\omega$, $P_k$ limited to $20\beta^*\rho k\omega$, $P_\omega=\alpha\rho(\partial u/\partial r)^2$ (the limiter acts on $P_k$ only) and $D_\omega=\beta\rho\omega^2$.
 The cross-diffusion term $2(1-F_1)\rho\sigma_{\omega2}\,\omega^{-1}\,\partial_rk\,\partial_r\omega$ is included, and the constants are blended by $F_1$ (Menter's values, $a_1=0.31$). At the wall, $\omega_w=60\nu/(\beta_1y_1^2)$.
-In the -$\rho$ variants, the diffusion term of $k$ becomes $\rho^{-1/2}r^{-1}\partial_r[r(\mu+\mu_t/\sigma_k)\rho^{-1/2}\partial_r(\rho k)]$. Similarly, $\varepsilon$ diffuses through $\rho^{3/2}\varepsilon$ and $\omega$ through $\rho^{1/2}\omega$.
+In the -$\rho$ variants, the diffusion term of $k$ becomes $\rho^{-1/2}r^{-1}\partial_r[r(\mu+\mu_t/\sigma_k)\rho^{-1/2}\partial_r(\rho k)]$. That of $\varepsilon$ becomes $\rho^{-1}r^{-1}\partial_r[r(\mu+\mu_t/\sigma_\varepsilon)\rho^{-1/2}\partial_r(\rho^{3/2}\varepsilon)]$ and that of $\omega$ becomes $r^{-1}\partial_r[r(\mu+\mu_t/\sigma_\omega)\rho^{-1/2}\partial_r(\rho^{1/2}\omega)]$. The cross-diffusion term of SST is left in its original form.
 MK's damping then uses the semi-local $y^*$ instead of $y^+$. Pecnik and Patel derived these so that the model recovers semi-local scaling when the density and viscosity vary across the layer~\cite{pecnik}.
 
 SA transports one scalar $\tilde\nu$, with $\mu_t=\rho\tilde\nu f_{v1}$, $f_{v1}=\chi^3/(\chi^3+7.1^3)$ and $\chi=\rho\tilde\nu/\mu$:

@@ -96,7 +96,7 @@ chk = (R2 / "check.txt").read_text(); f1 = lambda p: re.search(p, chk)[1]
 kt = re.findall(r"(\d+) panels: CL \S+ exact \S+ \((\S+) %\); .*: (\S+)", chk)
 macros.update(sTwoChkAdv=f1(r"adverse.*exact solution \+?(\S+) %"), sTwoChkFlat=f1(r"flat plate, beta.*exact solution \+?(\S+) %"), sTwoChkFav=f1(r"favourable.*exact solution -(\S+) %"), sTwoChkTh=f1(r"theta -(\S+) %, cf"), sTwoChkCf=f1(r"cf -(\S+) %"),
               sTwoKtCLa=kt[0][1].lstrip("-"), sTwoKtCLb=kt[1][1].lstrip("-"), sTwoKtCLc=kt[2][1].lstrip("-"), sTwoKtUa=kt[0][2], sTwoKtUb=kt[1][2], sTwoKtUc=kt[2][2])
-eq = [ours(f"eqh_p{p}")[3] for p in (50, 80, 120)]; macros.update(sTwoEqhCdMin=f"{min(eq):.4f}", sTwoEqhCdMax=f"{max(eq):.4f}")
+eq = [ours(f"eqh_p{p}")[3] for p in (50, 80, 120)]; macros.update(sTwoEqhCdMin=f"{min(eq):.4f}", sTwoEqhCdMax=f"{max(eq):.4f}", sTwoEqhCLmax=f"{max(abs(ours(f'eqh_p{p}')[1]) for p in (50, 80, 120)):.3f}")
 # Measured aft growth and H12 = 2 crossing.
 macros["sTwoGrowthMeas"] = f"{(np.interp(.9, rx, rth)-np.interp(.8, rx, rth))/0.1:.4f}"
 macros["sTwoMeasHnine"] = f"{np.interp(.9, rx, rH):.2f}"
@@ -162,6 +162,7 @@ cs_s, cs_t = map(float, _re2.search(r"restart_s_over_c=(\S+) restart_theta_over_
 macros.update(sTwoClsRestartS=f"{cs_s:.3f}", sTwoClsRestartTh=f"{1e4*cs_t:.2f}",
               sTwoDragPerS=f"{100*(np.interp(3.2, *may.T)/np.interp(3.2, *cls.T)-1)/(100*(ms-cs_s)):.1f}",
               sTwoDragPerSHor=f"{100*(np.interp(3.2, *hor.T)/np.interp(3.2, *cls.T)-1)/(100*(hs-cs_s)):.1f}")
+macros.update(sTwoHorGrow=f"{100*(ht/cs_t - 1):.1f}")
 macros.update(sTwoMayRestartS=f"{ms:.3f}", sTwoMayRestartTh=f"{1e4*mt:.2f}", sTwoHorRestartS=f"{hs:.3f}", sTwoHorRestartTh=f"{1e4*ht:.2f}",
               sTwoMayVsCls=f"{100*(np.interp(3.2, *may.T)/np.interp(3.2, *cls.T)-1):+.1f}", sTwoHorVsCls=f"{100*(np.interp(3.2, *hor.T)/np.interp(3.2, *cls.T)-1):+.1f}")
 macros.update(sTwoNmetal=str(len(m5)), sTwoErrCls=f"{100*np.mean(np.abs(ec)):.1f}", sTwoErrMay=f"{100*np.mean(np.abs(em)):.1f}",

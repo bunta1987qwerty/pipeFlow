@@ -186,7 +186,7 @@ static inline __attribute__((always_inline)) double mp5_face(double a, double b,
 
 struct Domain {
     Grid g; Props pr; bool periodic, heated; double Re, Pr, gx, Q, xh0; int jimp; size_t si, sj, N;
-    FTVector<double> ux, ur, ut, Gx, Gr, Gt, h, K, rho, rho_old, rt, mu, div, p, a[4], b[4]; vector<double> Kw, muw; Poisson ps; double dpdx = 0, divmax = 0, time = 0, hclip = 0;
+    FTVector<double> ux, ur, ut, Gx, Gr, Gt, h, K, rho, rho_old, rt, mu, div, p, pm, a[4], b[4]; vector<double> Kw, muw; Poisson ps; double dpdx = 0, divmax = 0, time = 0, hclip = 0;
     Domain(const Grid& G, const Props& P, bool per, double Re_, double Pr_, double gx_, double Q_, double xh, double rimp)
         : g(G), pr(P), periodic(per), heated(!P.constant || Q_ != 0), Re(Re_), Pr(Pr_), gx(gx_), Q(Q_), xh0(xh), jimp(0), si(size_t(G.nr + 2) * (G.nt + 2)), sj(G.nt + 2), N(size_t(G.nx + 3) * si), ps(g, per) {
         while (jimp < g.nr && g.c(jimp) < rimp) ++jimp;
@@ -589,6 +589,10 @@ if (!mp5) {
         else if (gen) for (auto pq : {std::pair(&ur, &gen->ur), std::pair(&Gr, &gen->Gr), std::pair(&ut, &gen->ut), std::pair(&Gt, &gen->Gt)}) std::copy(&(*pq.second)[id(-1, -1, -1)], &(*pq.second)[id(-1, -1, -1)] + si, &(*pq.first)[id(-1, -1, -1)]);
 #pragma omp parallel for schedule(static)
         for (int i = 0; i < nx; ++i) for (int j = 0; j < nr; ++j) Gt[id(i, j, nt)] = Gt[id(i, j, 0)];
+        if (!pm.empty()) {   // pressure of the whole step: that of one sub-step is off by up to several times the mean gradient; the flow feels the three with the weights AL
+#pragma omp parallel for schedule(static)
+            for (size_t c = 0; c < p.size(); ++c) pm[c] = (s ? pm[c] : 0) + AL[s] * p[c];
+        }
         double dm = 0;
         if (s == 2) {
 #pragma omp parallel for schedule(static) reduction(max : dm)

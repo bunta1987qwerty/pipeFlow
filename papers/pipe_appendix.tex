@@ -97,7 +97,7 @@ The Irrenfried--Steiner form of $Pr_t$ reduces the error at low Prandtl number. 
 \section{Turbulence models}\label{sec:models}
 The equations follow the open implementation of Ref.~\cite{ranschannel} for fully developed flow. Here they are implemented in the marching form and coupled to the variable-property energy equation.
 
-\paragraph*{Equations.} Each turbulence scalar $\phi$ obeys, in the parabolized form of the momentum equation,
+\paragraph*{Equations.} Without density correction each turbulence scalar $\phi$ of MK and SST obeys, in the parabolized form of the momentum equation,
 \begin{equation}
 \rho u\frac{\partial\phi}{\partial x}+\rho v\frac{\partial\phi}{\partial r}=\frac{1}{r}\frac{\partial}{\partial r}\Big[r\Big(\mu+\frac{\mu_t}{\sigma_\phi}\Big)\frac{\partial\phi}{\partial r}\Big]+P_\phi-D_\phi .
 \end{equation}
@@ -109,7 +109,7 @@ $C_\mu=0.09$, $C_{\varepsilon1}=1.4$, $C_{\varepsilon2}=1.8$, $\sigma_k=1.4$, $\
 The reference code uses $\nu k_1/y_1^2$. With $y_1^+<0.2$, in the cases tested switching between the two changes the constant-property MK friction by at most 0.04\% ($Re_b=5300$ and 44{,}000) and the MK-$\rho$ 30~kW/m$^2$ peak (250 cells) by 0.004~K.
 For SST ($\phi=k,\omega$), $\mu_t=\rho k/\max(\omega,|\partial u/\partial r|F_2/a_1)$, $D_k=\beta^*\rho k\omega$, $P_k$ limited to $20\beta^*\rho k\omega$, $P_\omega=\alpha\rho(\partial u/\partial r)^2$ (the limiter acts on $P_k$ only) and $D_\omega=\beta\rho\omega^2$.
 The cross-diffusion term $2(1-F_1)\rho\sigma_{\omega2}\,\omega^{-1}\,\partial_rk\,\partial_r\omega$ is included, and the constants are blended by $F_1$ (Menter's values, $a_1=0.31$). At the wall, $\omega_w=60\nu/(\beta_1y_1^2)$.
-In the -$\rho$ variants, the diffusion term of $k$ becomes $\rho^{-1/2}r^{-1}\partial_r[r(\mu+\mu_t/\sigma_k)\rho^{-1/2}\partial_r(\rho k)]$. Similarly, $\varepsilon$ diffuses through $\rho^{3/2}\varepsilon$ and $\omega$ through $\rho^{1/2}\omega$.
+In the -$\rho$ variants, the diffusion term of $k$ becomes $\rho^{-1/2}r^{-1}\partial_r[r(\mu+\mu_t/\sigma_k)\rho^{-1/2}\partial_r(\rho k)]$. That of $\varepsilon$ becomes $\rho^{-1}r^{-1}\partial_r[r(\mu+\mu_t/\sigma_\varepsilon)\rho^{-1/2}\partial_r(\rho^{3/2}\varepsilon)]$ and that of $\omega$ becomes $r^{-1}\partial_r[r(\mu+\mu_t/\sigma_\omega)\rho^{-1/2}\partial_r(\rho^{1/2}\omega)]$. The cross-diffusion term of SST is left in its original form.
 MK's damping then uses the semi-local $y^*$ instead of $y^+$. Pecnik and Patel derived these so that the model recovers semi-local scaling when the density and viscosity vary across the layer~\cite{pecnik}.
 
 SA transports one scalar $\tilde\nu$, with $\mu_t=\rho\tilde\nu f_{v1}$, $f_{v1}=\chi^3/(\chi^3+7.1^3)$ and $\chi=\rho\tilde\nu/\mu$:

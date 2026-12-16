@@ -220,16 +220,18 @@ double mayle(const Station& sep, double re, double factor) {
     double re_theta = re*sep.e.u*sep.theta;
     return sep.e.s + factor*std::pow(re_theta, 0.7)/(re*sep.e.u);
 }
-// Horton-type reattachment: first s behind the transition onset where s - s_onset = 85.23 theta_sep (1-g)/(4g-0.497),
-// g = Ue/Ue_sep; the momentum thickness grows across the turbulent part of the bubble. Returns {s, theta}.
+// Horton-type reattachment: first s behind the transition onset where s - s_onset = 85.23 theta_sep (1-g)/(g^4-0.497),
+// g = Ue/Ue_sep. Coenen's Eq. 2.30 prints 4g for g^4; the growth of theta below (Eq. 2.31) and (theta/Ue) dUe/ds = -0.0059 at
+// reattachment give 85.23 and 0.497 only with g^4.
+// The momentum thickness grows across the turbulent part of the bubble. Returns {s, theta}.
 std::pair<double, double> horton(const std::vector<Edge>& e, const Station& sep, double s_onset) {
-    // Ue is linear between stations; each interval is searched in 20 steps, within the range 0.497/4 < g < 1 of the relation.
+    // Ue is linear between stations; each interval is searched in 20 steps, within the range 0.497 < g^4 < 1 of the relation.
     for (std::size_t i = 1; i < e.size(); ++i) {
         const Edge &a = e[i-1], &b = e[i];
         if (b.s <= s_onset) continue;
         auto g_at = [&](double s) { return (a.u + (b.u - a.u)*(s - a.s)/(b.s - a.s))/sep.e.u; };
-        auto valid = [&](double s) { double g = g_at(s); return g < 1 && 4*g > 0.497; };
-        auto residual = [&](double s) { double g = g_at(s); return s - s_onset - 85.23*sep.theta*(1 - g)/(4*g - 0.497); };
+        auto valid = [&](double s) { double g = g_at(s); return g < 1 && g*g*g*g > 0.497; };
+        auto residual = [&](double s) { double g = g_at(s); return s - s_onset - 85.23*sep.theta*(1 - g)/(g*g*g*g - 0.497); };
         double s0 = std::max(a.s, s_onset), step = (b.s - s0)/20;
         for (int j = 0; j < 20; ++j) {
             double lo = s0 + j*step, hi = lo + step;
