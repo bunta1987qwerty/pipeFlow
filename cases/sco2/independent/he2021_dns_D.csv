@@ -1,0 +1,17 @@
+# He (2021) thesis, Fig. 4.10(a), case D (density constant, other properties of CO2 at 8.57 MPa, no gravity); read from the pixels of the figure. Cases A and B read the same way agree with the earlier readings within about 0.2 K (0.5 K at 15 D).
+z_over_d,T_wall_c
+5,44.95
+6,45.65
+8,46.95
+10,48.25
+14,50.25
+15,50.70
+17.5,51.65
+20,52.40
+22.5,53.20
+25,53.55
+27.5,53.80
+30,53.85
+32.5,54.20
+35,54.30
+38,54.20

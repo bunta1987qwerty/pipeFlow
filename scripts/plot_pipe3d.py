@@ -54,14 +54,16 @@ for a, c, g, t in zip(ax, "AB", ("Up", "No"), ("(a) upward flow", "(b) no gravit
     V[f"tThreeRmsCen{g}"] = f"{np.sqrt(np.mean((np.interp(he['z_over_d'][s], zz, m['base_central']) - he['T_wall_c'][s]) ** 2)):.1f}"
     if c == "A": pk = [np.argmax(np.where(q, v, 0)) for v in m.values()]; tp = [v[i] for v, i in zip(m.values(), pk)]; V.update(tThreePeakLow=f"{min(tp):.0f}", tThreePeakHigh=f"{max(tp):.0f}", tThreePeakAtLow=f"{zz[min(pk)]:.0f}", tThreePeakAtHigh=f"{zz[max(pk)]:.0f}"); assert all(v[i] - v[i:][zz[i:] <= 38].min() >= 1 for v, i in zip(m.values(), pk))
     z5 = (zz >= 5) & (zz <= 38); d = (m["base"] - m["coarse"], m["base_mp5"] - m["coarse_mp5"], m["base_central"] - m["coarse_central"])
+    if c == "B": V["tThreeMeanGapBase"], V["tThreeMeanGapCoarse"] = (f"{np.mean((m[k] - m[k + '_central'])[z5]):.1f}" for k in ("base", "coarse"))
     if c == "B": assert all((np.maximum.accumulate(v[q]) - v[q]).max() < 1 for v in m.values()), "text: no peak without gravity"
-    if c == "B": assert all((x[z5] > 0).all() for x in d) and ((m["base"] - m["base_central"])[z5] < (m["coarse"] - m["coarse_central"])[z5]).all(), "text: all schemes hotter, limited and central closer, on the finer of the two grids"
+    if c == "B": assert all((x[z5] > 0).all() for x in d) , "text: all schemes hotter on the finer of the two grids"
 ax[0].set_ylabel("wall temperature [°C]"); h, l = ax[0].get_legend_handles_labels(); fig.legend(h, l, loc="lower center", ncol=4, bbox_to_anchor=(.5, -.13), columnspacing=1.2); fig.tight_layout(); fig.savefig(OUT / "figures/direct_schemes.pdf"); plt.close(fig)
 # second reference: the cases of Bae et al. at 8 MPa
 fig, ax = plt.subplots(1, 2, figsize=(6.6, 2.8), sharey=True)
 for a, c, g, t in zip(ax, "AB", ("Up", "No"), ("(a) upward flow", "(b) no gravity")):
     T = wall(f"{c}_8MPa"); m = T.mean(0); r = load(root / f"cases/sco2/independent/bae2005_dns_{c}.csv"); z = r["z_over_d"]; i = np.argmax(np.where((zz >= 1) & (zz <= 29), m, 0))
-    a.fill_between(zz, T.min(0), T.max(0), color="#0b3c86", alpha=.2, lw=0); a.plot(zz, m, color="#0b3c86", lw=1.5, label="present")
+    a.fill_between(zz, T.min(0), T.max(0), color="#0b3c86", alpha=.2, lw=0); a.plot(zz, m, color="#0b3c86", lw=1.5, label="limited")
+    if c == "A": a.plot(zz, wall("A_8MPa_mp5").mean(0), color="#1a9a72", lw=1.5, label="MP5"); a.plot(zz, wall("A_8MPa_central").mean(0), color="#e8641b", lw=1.5, label="central")
     for k, tag, mk, fc, lab in (("bae", "Bae", "s", "white", "Bae et al."), ("nekrs", "Nek", "^", "#9a9a9a", "Nguyen et al."), ("nemati", "Nem", "D", "#f0b429", "Nemati")):
         w = r[f"T_wall_{k}_c"]; e = np.interp(z, zz, m) - w; a.plot(z, w, mk, ms=3.4, mfc=fc, mec=INK, mew=.8, label=lab); j = np.argmax(w)
         V[f"tThree{tag}Rms{g}"] = f"{np.sqrt(np.mean(e ** 2)):.1f}"; V[f"tThree{tag}Max{g}"] = f"{np.max(np.abs(e)):.1f}"; V[f"tThree{tag}Lim{g}"] = f"{.1 * np.mean(w - 28):.1f}"
@@ -70,9 +72,22 @@ for a, c, g, t in zip(ax, "AB", ("Up", "No"), ("(a) upward flow", "(b) no gravit
     W = [r[f"T_wall_{k}_c"] for k in ("bae", "nekrs", "nemati")]; d = [np.sqrt(np.mean((W[p] - W[q]) ** 2)) for p, q in ((0, 1), (0, 2), (1, 2))]; V[f"tThreeRefLow{g}"] = f"{min(d):.1f}"; V[f"tThreeRefHigh{g}"] = f"{max(d):.1f}"
     if c == "A": V["tThreeEightAboveLow"], V["tThreeEightAboveHigh"] = (f"{m[i] - w:.0f}" for w in (max(w.max() for w in W), min(w.max() for w in W)))
     a.set_xlim(0, 40); a.set_xlabel("$x/D$"); a.set_title(t, loc="left", fontsize=8.5)
-ax[0].set_ylabel("wall temperature [°C]"); ax[1].legend(loc="lower right"); ax[0].set_ylim(35, 88); fig.tight_layout(); fig.savefig(OUT / "figures/direct_second.pdf"); plt.close(fig)
-p = load(C / "heated_B_base_central_maxima.csv"); m = np.mean([p[k] for k in p if k != "t_start"], 0) - 273.15; V.update(tThreeCenMaxFirst=f"{m[p['t_start'] == 370][0]:.0f}", tThreeCenMaxLast=f"{m[p['t_start'] >= 420].mean():.0f}"); assert np.ptp(m[p["t_start"] >= 420]) < .5, "text: nearly level over the last 30"
-# two checks of the method: a time step about three times smaller (coarser grid), and the heat transfer with constant properties (those of CO2 at 8 MPa and 301.15 K)
+ax[0].set_ylabel("wall temperature [°C]"); h, l = ax[0].get_legend_handles_labels(); fig.legend(h, l, loc="lower center", ncol=6, bbox_to_anchor=(.5, -.07), columnspacing=1.2); ax[0].set_ylim(35, 88); fig.tight_layout(); fig.savefig(OUT / "figures/direct_second.pdf"); plt.close(fig)
+p = load(C / "heated_B_central_maxima.csv"); m = np.mean([p[k] for k in p if k != "t_start"], 0) - 273.15; late = m[p["t_start"] >= 420]; V.update(tThreeCenMaxFirst=f"{m[0]:.0f}", tThreeCenMaxLow=f"{late.min():.0f}", tThreeCenMaxHigh=f"{late.max():.0f}"); assert np.ptp(late) < 2.5, "text: settled after 70 time units"
+# the failed case with the other two schemes
+r = load(root / "cases/sco2/independent/bae2005_dns_A.csv"); z = r["z_over_d"]; lim8 = wall("A_8MPa").mean(0); near = (zz >= 1) & (zz <= 29)
+for name, tag in (("mp5", "Mp"), ("central", "Cen")):
+    m = wall(f"A_8MPa_{name}").mean(0); i = np.argmax(np.where(near, m, 0)); V.update({f"tThreeEight{tag}Peak": f"{m[i]:.1f}", f"tThreeEight{tag}PeakAt": f"{zz[i]:.0f}", f"tThreeEight{tag}Drop": f"{m[i] - m[i:][zz[i:] <= 29].min():.1f}", f"tThreeEight{tag}Gap": f"{np.max((lim8 - m)[near]):.1f}"})
+    for k, ref in (("bae", "Bae"), ("nekrs", "Nek"), ("nemati", "Nem")): V[f"tThreeEight{tag}Rms{ref}"] = f"{np.sqrt(np.mean((np.interp(z, zz, m) - r[f'T_wall_{k}_c']) ** 2)):.1f}"
+V["tThreeEightCenLower"] = f"{lim8[near].max() - wall('A_8MPa_central').mean(0)[near].max():.1f}"; V["tThreeEightLimPeak"] = f"{lim8[near].max():.1f}"; V["tThreeEightRefLow"], V["tThreeEightRefHigh"] = (f"{f(r[f'T_wall_{k}_c'].max() for k in ('bae', 'nekrs', 'nemati')):.1f}" for f in (min, max))
+p = {a["run"]: float(a["volume_fraction"]) for a in csv.DictReader(open(C / "cold_fraction.csv"))}; cold = [100 * p[k] for k in p if k.endswith("central")]; V.update(tThreeColdLow=f"{min(cold):.0f}", tThreeColdHigh=f"{max(cold):.0f}", tThreeColdEight=f"{100 * p['heated_A_8MPa_central']:.0f}")
+# constant density (He's case D), limited and central; the same two schemes without gravity and with the density varying
+h = load(root / "cases/sco2/independent/he2021_dns_D.csv"); dl, dc = wall("D").mean(0), wall("D_central").mean(0); s = (zz >= 5) & (zz <= 38)
+for m, tag in ((dl, "Lim"), (dc, "Cen")): e = np.interp(h["z_over_d"], zz, m) - h["T_wall_c"]; V.update({f"tThreeD{tag}Rms": f"{np.sqrt(np.mean(e ** 2)):.1f}", f"tThreeD{tag}Low": f"{e.min():.1f}", f"tThreeD{tag}High": f"{e.max():.1f}"}); assert e.min() > 0, "text: hotter everywhere"
+V["tThreeDGap"] = f"{np.mean((dl - dc)[s]):.1f}"; V["tThreeBGap"] = f"{np.mean((wall('B_base').mean(0) - wall('B_base_central').mean(0))[s]):.1f}"
+# length of the heated pipe, failed case: 30 and 40 diameters, over 5 to 25
+d = (wall("A_8MPa_30D") - wall("A_8MPa_40D"))[:, (zz >= 5) & (zz <= 25)]; V["tThreeLenRms"] = f"{np.sqrt(np.mean(d ** 2, 1)).max():.1f}"; V["tThreeLenMax"] = f"{np.abs(d).max():.1f}"
+# checks of the method: a time step about three times smaller (coarser grid), and the heat transfer with constant properties (those of CO2 at 8 MPa and 301.15 K)
 for c, g in (("A", "Up"), ("B", "No")):
     d = (wall(f"{c}_coarse_small_dt").mean(0) - wall(f"{c}_coarse").mean(0))[(zz >= 5) & (zz <= 29)]; V[f"tThreeStep{g}"] = f"{np.sqrt(np.mean(d ** 2)):.1f}"; assert np.sqrt(np.mean(d ** 2)) < 1
 k_c, cp_c, pr, re_d, nu_nemati = .08076693651, 4264.614443, 3.230, 2 * 2681.2, 33.5   # last: Nemati (2016), Fig. 4.14a at 15 to 20 diameters, read by eye
