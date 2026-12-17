@@ -13,6 +13,8 @@ heated_{A,B}_coarse{,_central,_mp5}.csv  the three schemes on 640 x 40 x 80 cell
 heated_{A,B}_coarse_small_dt.csv    limited scheme on the coarser grid with dt=2.5e-3 instead of 8e-3, t = 390 to 470 (A: one copy, to 465; B: two copies)
 constant_properties_{koren,mp5,central}.csv  properties constant at those of 8 MPa and 301.15 K, no gravity, re=2681.2 qw=30870, 640 x 64 x 128 cells over 25 diameters, t = 550 to 630, two copies each
 heated_A_8MPa_{mp5,central}.csv     the failed case with the other two schemes, from the fields at t = 470, t = 500 to 580 (MP5) and 530 to 610 (central), two copies each
+heated_B_8MPa_{mp5,central}.csv     the case without gravity at 8 MPa with the other two schemes, from the fields at t = 470, t = 500 to 580 (MP5, two copies) and 570 to 650 (central, four copies)
+heated_B_central_coldflat.csv       B with central differences and the density below the inlet enthalpy held at its inlet value, t = 610 to 680, two copies; heated_A_8MPa_central_coldflat.csv: the failed case, t = 690 to 760
 heated_A_8MPa_{30D,40D}.csv         the failed case with a heated pipe of 30 diameters (nx=768 lx=60) and of 40, limited scheme, two pairs from common fields, t = 510 to 590
 heated_D{,_central}.csv             case D of He (2021): table=co2_8p57MPa.csv with the density held at its inlet value, g=0, limited (t = 600 to 680) and central (t = 720 to 780), two copies each
 heated_B_coarse_tests.csv           why the schemes differ: B on 640 x 40 x 80 cells (ngen=80, dt=8e-3 cfl=1.2), two copies of each, from the fields of the limited or the central scheme at t = 470, t = 570 to 650:

@@ -69,7 +69,7 @@ fig, ax = plt.subplots(1, 2, figsize=(6.6, 2.8), sharey=True)
 for a, c, g, t in zip(ax, "AB", ("Up", "No"), ("(a) upward flow", "(b) no gravity")):
     T = wall(f"{c}_8MPa"); m = T.mean(0); r = load(root / f"cases/sco2/independent/bae2005_dns_{c}.csv"); z = r["z_over_d"]; i = np.argmax(np.where((zz >= 1) & (zz <= 29), m, 0))
     a.fill_between(zz, T.min(0), T.max(0), color="#0b3c86", alpha=.2, lw=0); a.plot(zz, m, color="#0b3c86", lw=1.5, label="limited")
-    if c == "A": a.plot(zz, wall("A_8MPa_mp5").mean(0), color="#1a9a72", lw=1.5, label="MP5"); a.plot(zz, wall("A_8MPa_central").mean(0), color="#e8641b", lw=1.5, label="central")
+    a.plot(zz, wall(f"{c}_8MPa_mp5").mean(0), color="#1a9a72", lw=1.5, label="MP5"); a.plot(zz, wall(f"{c}_8MPa_central").mean(0), color="#e8641b", lw=1.5, label="central")
     for k, tag, mk, fc, lab in (("bae", "Bae", "s", "white", "Bae et al."), ("nekrs", "Nek", "^", "#9a9a9a", "Nguyen et al."), ("nemati", "Nem", "D", "#f0b429", "Nemati")):
         w = r[f"T_wall_{k}_c"]; e = np.interp(z, zz, m) - w; a.plot(z, w, mk, ms=3.4, mfc=fc, mec=INK, mew=.8, label=lab); j = np.argmax(w)
         V[f"tThree{tag}Rms{g}"] = f"{np.sqrt(np.mean(e ** 2)):.1f}"; V[f"tThree{tag}Max{g}"] = f"{np.max(np.abs(e)):.1f}"; V[f"tThree{tag}Lim{g}"] = f"{.1 * np.mean(w - 28):.1f}"
@@ -101,11 +101,19 @@ q8 = {r["scheme"]: r for r in csv.DictReader(l for l in open(C / "cold_fraction_
 # the failed case with the limited scheme on a finer grid (a pipe of 25 diameters)
 p = load(C / "heated_A_8MPa_fine.csv"); z = p["x_over_d"]; w = int(round(.5 / (z[1] - z[0]))); i = np.arange(len(z)); a, b = np.maximum(i - w, 0), np.minimum(i + w + 1, len(z)); S = np.r_[0, np.cumsum(p["T_wall_1"] - 273.15)]; m = np.interp(zz, z, (S[b] - S[a]) / (b - a)); q = (zz >= 2) & (zz <= 23); i = np.argmax(np.where(q, m, 0)); d = (m - lim8)[q]
 V.update(tThreeEightFinePeak=f"{m[i]:.1f}", tThreeEightFineAt=f"{zz[i]:.0f}", tThreeEightFineRms=f"{np.sqrt(np.mean(d ** 2)):.1f}", tThreeEightFineMax=f"{np.abs(d).max():.1f}", tThreeEightFineNem=f"{m[i] - r['T_wall_nemati_c'].max():.0f}"); assert abs(m[i] - lim8[near].max()) < 1, "text: criterion, the grid is not the cause"
+# the case without gravity at 8 MPa with the other two schemes
+r = load(root / "cases/sco2/independent/bae2005_dns_B.csv"); z = r["z_over_d"]; m0 = wall("B_8MPa").mean(0)
+for m, tag in ((m0, "Lim"), (wall("B_8MPa_mp5").mean(0), "Mp"), (wall("B_8MPa_central").mean(0), "Cen")):
+    for k, ref in (("bae", "Bae"), ("nekrs", "Nek"), ("nemati", "Nem")): w = r[f"T_wall_{k}_c"]; e = np.sqrt(np.mean((np.interp(z, zz, m) - w) ** 2)); V[f"tThreeNoEight{tag}{ref}"] = f"{e:.2f}" if ref == "Bae" and tag != "Cen" else f"{e:.1f}"; V[f"tThreeNoEightLimit{ref}"] = f"{.1 * np.mean(w - 28):.2f}" if ref == "Bae" else f"{.1 * np.mean(w - 28):.1f}"; V[f"ok{tag}{ref}"] = e <= .1 * np.mean(w - 28)
+assert [V.pop(f"ok{a}{b}") for a in ("Lim", "Mp", "Cen") for b in ("Bae", "Nek", "Nem")] == [True, True, False, False, True, False, False, False, True], "text: which criteria are met"
+d = m0 - wall("B_8MPa_central").mean(0); V["tThreeNoEightGap"] = f"{d[near].mean():.0f}"; V["tThreeNoEightGapMax"] = f"{d[(zz >= 1) & (zz <= 38)].max():.0f}"; V["tThreeNoEightMpRms"] = f"{np.sqrt(np.mean((m0 - wall('B_8MPa_mp5').mean(0))[near] ** 2)):.1f}"
+# density of the fluid colder than the inlet held at the inlet value, central differences, main grid
+f = wall("A_8MPa_central_coldflat").mean(0); V["tThreeFlatPeak"] = f"{f[near].max() - wall('A_8MPa_central').mean(0)[near].max():.1f}"; V["tThreeFlatB"] = f"{(wall('B_central_coldflat').mean(0) - wall('B_base_central').mean(0))[(zz >= 5) & (zz <= 38)].mean():.1f}"
 # length of the heated pipe, failed case: 30 and 40 diameters, over 5 to 25
 d = (wall("A_8MPa_30D") - wall("A_8MPa_40D"))[:, (zz >= 5) & (zz <= 25)]; V["tThreeLenRms"] = f"{np.sqrt(np.mean(d ** 2, 1)).max():.1f}"; V["tThreeLenMax"] = f"{np.abs(d).max():.1f}"
 # checks of the method: a time step about three times smaller (coarser grid), and the heat transfer with constant properties (those of CO2 at 8 MPa and 301.15 K)
 for c, g in (("A", "Up"), ("B", "No")):
-    d = (wall(f"{c}_coarse_small_dt").mean(0) - wall(f"{c}_coarse").mean(0))[(zz >= 5) & (zz <= 29)]; V[f"tThreeStep{g}"] = f"{np.sqrt(np.mean(d ** 2)):.1f}"; assert np.sqrt(np.mean(d ** 2)) < 1
+    d = (wall(f"{c}_coarse_small_dt").mean(0) - wall(f"{c}_coarse").mean(0))[(zz >= 5) & (zz <= 29)]; V[f"tThreeStep{g}"] = f"{np.sqrt(np.mean(d ** 2)):.1f}"; assert np.sqrt(np.mean(d ** 2)) < .5, "text: less than 0.5 K"
 k_c, cp_c, pr, re_d, nu_nemati = .08076693651, 4264.614443, 3.230, 2 * 2681.2, 33.5   # last: Nemati (2016), Fig. 4.14a at 15 to 20 diameters, read by eye
 ff = (.79 * np.log(re_d) - 1.64) ** -2; nu_g = ff / 8 * (re_d - 1000) * pr / (1 + 12.7 * np.sqrt(ff / 8) * (pr ** (2 / 3) - 1)); nus = []
 for name, tag in (("koren", "Lim"), ("mp5", "Mp"), ("central", "Cen")):
