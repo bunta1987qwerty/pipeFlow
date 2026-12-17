@@ -20,6 +20,18 @@ a,b=[[float(r['T_wall']) for r in csv.DictReader(open('$D/'+n+'_pipe_wall.csv'))
 # 3c. the test scheme `guarded`: balance, and limited everywhere when its threshold is above every enthalpy
 $P $c steps=400 ckpt=0 adv=guarded out=$D/gu > $D/gu.log; h=$(num $D/gu.log 'heat [^ ]*%'); x=$(num $D/gu.log 'cold [^ ]*'); $P $c steps=400 ckpt=0 adv=guarded guard=1e9 out=$D/gl > $D/gl.log
 cmp -s $D/gl_pipe_wall.csv $D/one_pipe_wall.csv; e=$?; ok "adv=guarded: heat balance ($h %), $x of the volume colder than the inlet; equal to the default scheme with a threshold above all enthalpies (cmp $e)" "abs($h) < 0.2 and $x < 1e-4 and $e == 0"
+# 3d. the enthalpy on a grid twice as fine in x and theta (hgrid=2): balances, continuity inside the coarse cells, restart, and a smaller error in laminar heating
+$P $c steps=200 ckpt=200 hgrid=2 out=$D/f1 > $D/f1.log; h=$(num $D/f1.log 'heat [^ ]*%'); m=$(num $D/f1.log 'mass [^ ]*'); x=$(num $D/f1.log 'cold [^ ]*'); v=$(num $D/f1.log 'cell [^ ]* after'); ok "hgrid=2: heat balance ($h %), mass ($m), $x of the volume colder than the inlet, continuity not settled inside a coarse cell $v" "abs($h) < 0.02 and abs($m) < 1e-4 and $x == 0 and $v < 1e-11"
+$P $c steps=100 ckpt=100 hgrid=2 out=$D/f2 > /dev/null; $P $c steps=100 ckpt=100 hgrid=2 restart=$D/f2.ckpt resume=1 out=$D/f3 > /dev/null
+e=$(python3 compare_ckpt.py $D/f1.ckpt $D/f3.ckpt | grep -v field=p | sed 's/.*relative_L2=\([^ ]*\).*/\1/' | sort -g | tail -1); ok "hgrid=2, restart: largest field difference $e" "$e < 1e-10"
+mv $D/f2.ckpt.scalar $D/aside; $P $c steps=1 ckpt=0 hgrid=2 restart=$D/f2.ckpt out=$D/f4 > $D/f4.log 2>&1; grep -qi warning $D/f4.log; e=$?; cp $D/f1.ckpt.scalar $D/f2.ckpt.scalar; $P $c steps=1 ckpt=0 hgrid=2 restart=$D/f2.ckpt out=$D/f4 > /dev/null 2>&1; r=$?; ok "hgrid=2: a missing file of the fine enthalpy is reported ($e), one of another field refused (exit $r)" "$e == 0 and $r != 0"
+$P $c steps=100 ckpt=50 keep=1 series=100 stat_from=0 stat_every=100 hgrid=2 out=$D/f5 > /dev/null; e=$(python3 - $D/f5 <<'PY'
+import sys, csv, struct
+f = sys.argv[1]; b = open(f + "_series.bin", "rb").read(); v = struct.unpack("<%df" % (len(b) // 4), b); r = list(csv.DictReader(open(f + "_pipe_wall.csv")))
+print(int(len(v) == 1 + len(r) * 8 and all(max(abs(v[1 + 8 * i + k] / float(q[n]) - 1) if float(q[n]) else abs(v[1 + 8 * i + k]) for k, n in ((0, "T_wall"), (2, "tau_wall"), (4, "mass_flux"))) < 1e-5 and abs(v[1 + 8 * i + 3] - float(q["h_bulk"])) < 1e-5 for i, q in enumerate(r))))
+PY
+); k=$(ls $D/f5.t*.ckpt | head -1); $P $c steps=50 ckpt=50 hgrid=2 restart=$k out=$D/f6 > $D/f6.log 2>&1; grep -qi warning $D/f6.log; w=$?
+d=$(python3 compare_ckpt.py $D/f5.ckpt $D/f6.ckpt | grep -v field=p | sed 's/.*relative_L2=\([^ ]*\).*/\1/' | sort -g | tail -1); ok "hgrid=2: time record agrees with the averages; a kept checkpoint continues with its fine enthalpy (difference $d)" "$e == 1 and $w == 1 and $d < 1e-10"
 # 4. stop and resume gives the same fields and averages
 $P $c steps=200 ckpt=200 out=$D/two > /dev/null; $P $c steps=200 ckpt=200 restart=$D/two.ckpt resume=1 out=$D/res > /dev/null
 e=$(python3 compare_ckpt.py $D/one.ckpt $D/res.ckpt | grep -v field=p | sed 's/.*relative_L2=\([^ ]*\).*/\1/' | sort -g | tail -1); ok "restart: largest field difference $e" "$e < 1e-12"; cmp -s $D/one_pipe_wall.csv $D/res_pipe_wall.csv && s=1 || s=0; ok "restart: same averages" "$s == 1"

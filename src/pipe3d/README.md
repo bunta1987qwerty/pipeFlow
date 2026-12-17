@@ -45,6 +45,7 @@ In these equations `T` stands for `cp_in (T - T_in) / 1e5` and `g` for `g R / U_
 - Cylindrical staggered grid, uniform in x and theta, tanh-clustered to the wall (`b`). Second-order central differences; the axis is crossed, not excluded.
 - Three-stage low-storage Runge-Kutta; theta-diffusion implicit (Crank-Nicolson) for r < `rimp`. Pressure: FFT in theta and x, tridiagonal in r, exact to rounding.
 - Advected enthalpy: Koren limiter (`adv=koren`), or the fifth-order scheme MP5 of Suresh and Huynh (`adv=mp5`), which damps less. MP5 falls back to Koren within two cells of the wall, axis, inlet and outlet. It is not strictly bounded: a square wave in one dimension overshoots by up to 1% at cfl 0.4 and not at 0.2, and in heated runs about a millionth of the fluid is slightly colder than the inlet. Central differences (`adv=central`) create fluid colder than the inlet at sharp fronts and leave the property table. `adv=guarded` takes the central value except at faces where one of the two cells lies within `guard` (default 0.05, in 1e5 J/kg) of the inlet enthalpy, where it takes Koren's; a test scheme, not proved bounded, which makes almost no fluid colder than the inlet and loses about 0.05% of the wall heat.
+- `hgrid=2`: the enthalpy alone on a grid twice as fine in x and theta, the flow and the pressure on the given one. The fine cells carry the enthalpy and the properties; the flow sees their means. The fine mass fluxes keep the mean of the coarse ones, and inside each coarse cell they are chosen so that continuity holds with the expansion of each fine cell, which is solved cell by cell to 1e-12; what remains is the error of the coarse cell, printed in the log. Cost about 2.5 to 3 times per step. Needs a property table and `drho=rate`, not with `adv=mp5`. The checkpoint gets a second file `.ckpt.scalar`; time records and frames keep coarse temperatures.
 - Thermal expansion: div G = -(d rho/dh)(dh/dt) at the end of each sub-step (`drho=rate`). Density differences (`drho=step`) lose about 1% of the wall heat at dt = 4e-3.
 - Conduction through the integral K(h) of k/cp, which follows the variation of cp between two cells; its accuracy is that of the table and of the grid. Uniform heat flux from z = 0; convective outlet.
 
@@ -60,7 +61,7 @@ In these equations `T` stands for `cp_in (T - T_in) / 1e5` and `g` for `g R / U_
 | `stat_from stat_every` | start time of the averages and steps between samples |
 | `ckpt restart resume` | steps between checkpoints; start from one; `resume=1` also continues its averages |
 | `log clipmax` | steps between log lines; largest excursion from the table before the run stops |
-| `adv drho rimp noise laminar` | schemes (above); start-up disturbances |
+| `adv guard drho hgrid rimp noise laminar` | schemes (above); start-up disturbances |
 
 SIGTERM makes the run finish its step, save and stop.
 

@@ -5,7 +5,8 @@ heated_{A,B}_base.csv               heated pipe of 40 diameters, 1024 x 64 x 128
                                     of four copies started from different turbulence, t = 270 to 350
 heated_{A,B}_base_central.csv       the same continued with central differences for the enthalpy (adv=central clipmax=10), t = 370 to 450 (A, two copies) and 450 to 530 (B, four copies, which settle slowly)
 heated_B_fine_central.csv           B with central differences on 1536 x 96 x 192 cells (ngen=192, dt=2.5e-3 cfl=1.4, clipmax=10), two runs: copy 1 from a settled central field of the main grid (t = 450),
-                                    averaged over t = 470 to 530; copy 2 from a limited field on the finer grid (t = 303), averaged over t = 325 to 385
+                                    averaged over t = 530 to 580; copy 2 from a limited field on the finer grid (t = 303), averaged over t = 385 to 435
+heated_B_fine.csv                   B with the limited scheme on the same grid, one run from the limited field at t = 303, t = 350 to 400
 resolution_A_8MPa.csv               cell size over the Batchelor length next to the wall, from one field of the failed case
 heated_{A,B}_base_mp5.csv           the fifth-order scheme MP5 for the enthalpy (adv=mp5 clipmax=1), from the same fields, t = 380 to 450; two copies of A; four of B
 heated_B_central_maxima.csv         highest wall temperature [K] anywhere on the wall in the four central runs of B, averaged over 10 time units from t_start; the scheme was changed at t = 350
@@ -20,8 +21,12 @@ heated_D{,_central}.csv             case D of He (2021): table=co2_8p57MPa.csv w
 heated_B_coarse_tests.csv           why the schemes differ: B on 640 x 40 x 80 cells (ngen=80, dt=8e-3 cfl=1.2), two copies of each, from the fields of the limited or the central scheme at t = 470, t = 570 to 650:
                                     limited (adv=koren), central (adv=central), guarded_0p05 and guarded_0p005 (adv=guarded guard=0.05 and 0.005), and limited and central with changed property tables:
                                     coldflat (density below the inlet enthalpy held at its inlet value), rhoonly (viscosity, conductivity and heat capacity at their inlet values), rhoconst (density at its inlet value)
+heated_B_directions.csv             B on 640 x 40 x 80 cells refined 1.6 times in the named directions only (x: nx=1024 ngen=128; r: nr=64; theta: nt=128), limited and central, t = 570 to 650, two copies each
+heated_B_coarse_enthalpy_{limited,central}.csv  B on 640 x 40 x 80 cells with the enthalpy alone on 1280 x 40 x 160 (hgrid=2); central: two copies from t = 470, t = 570 to 650; limited: one run from an earlier one with
+                                    the same option (t = 650), t = 680 to 760
 cold_fraction_coarse.csv            fluid colder than the inlet and heat lost in the first four of these tests
 heated_A_8MPa_fine.csv              the failed case with the limited scheme on 1280 x 96 x 256 cells over 25 diameters (nx=1280 lx=50 ngen=256 nr=96 nt=256), one run from the field at t = 470, t = 520 to 600
+heated_A_8MPa_fine_central.csv      the failed case with central differences on the same grid (clipmax=10), two runs: copy 1 from a settled central field of the main grid (t = 610), t = 640 to 690; copy 2 from a limited field on this grid (t = 555), t = 595 to 635
 cold_fraction.csv                   share of the volume whose enthalpy is more than 1 kJ/kg below that of the inlet, mean over the averaging time and the copies
 heated_{A,B}_8MPa.csv               the cases of Bae et al. (2005) at 8 MPa: upward flow, radius=1e-3 qw=30870 g=-9.81 (A, two copies); no gravity, radius=5e-4 qw=61740 g=0 (B, four copies);
                                     re=2681.2 table=cases/sco2/independent/co2_8MPa_480K.csv, otherwise as the heated runs below, t = 390 to 470. References: cases/sco2/independent/bae2005_dns_{A,B}.csv

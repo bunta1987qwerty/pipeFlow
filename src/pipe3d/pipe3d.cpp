@@ -48,6 +48,7 @@ template<class T> struct FirstTouchAllocator {
 #include <stdexcept>
 #include <string>
 #include <csignal>
+#include <memory>
 #include <vector>
 using std::vector;
 template<class T> using FTVector = vector<T,FirstTouchAllocator<T>>;
@@ -185,19 +186,22 @@ static inline __attribute__((always_inline)) double mp5_face(double a, double b,
 }
 
 struct Domain {
+    static const Grid& tiny() { static const Grid t(2, 2, 2, 1, 0); return t; }
+    bool scalar = false; std::unique_ptr<Domain> F;   // F: the enthalpy on a grid twice as fine in x and theta (hgrid=2); it carries only h, the properties and the mass flux through its own faces
     Grid g; Props pr; bool periodic, heated; double Re, Pr, gx, Q, xh0; int jimp; size_t si, sj, N;
     FTVector<double> ux, ur, ut, Gx, Gr, Gt, h, K, rho, rho_old, rt, mu, div, p, pm, a[4], b[4]; vector<double> Kw, muw; Poisson ps; double dpdx = 0, divmax = 0, time = 0, hclip = 0;
-    Domain(const Grid& G, const Props& P, bool per, double Re_, double Pr_, double gx_, double Q_, double xh, double rimp)
-        : g(G), pr(P), periodic(per), heated(!P.constant || Q_ != 0), Re(Re_), Pr(Pr_), gx(gx_), Q(Q_), xh0(xh), jimp(0), si(size_t(G.nr + 2) * (G.nt + 2)), sj(G.nt + 2), N(size_t(G.nx + 3) * si), ps(g, per) {
+    Domain(const Grid& G, const Props& P, bool per, double Re_, double Pr_, double gx_, double Q_, double xh, double rimp, bool only_h = false)
+        : scalar(only_h), g(G), pr(P), periodic(per), heated(!P.constant || Q_ != 0), Re(Re_), Pr(Pr_), gx(gx_), Q(Q_), xh0(xh), jimp(0), si(size_t(G.nr + 2) * (G.nt + 2)), sj(G.nt + 2), N(size_t(G.nx + 3) * si), ps(only_h ? tiny() : g, per) {
         while (jimp < g.nr && g.c(jimp) < rimp) ++jimp;
         require(!(heated && periodic), "a heated pipe cannot be periodic in x: its enthalpy and expansion need an inlet and an outlet");
-        for (auto* v : {&ux, &ur, &ut, &Gx, &Gr, &Gt, &h, &K, &rho, &mu, &div, &p}) v->resize(N);
+        if (scalar) for (auto* v : {&Gx, &Gr, &Gt, &h, &K, &rho, &mu, &rt}) v->resize(N); else for (auto* v : {&ux, &ur, &ut, &Gx, &Gr, &Gt, &h, &K, &rho, &mu, &div, &p}) v->resize(N);
         const int nq = heated ? 4 : 3;
-        if (heated) rho_old.resize(N);
-        for (int q = 0; q < nq; ++q) { a[q].resize(N); b[q].resize(N); }
+        if (heated && !scalar) rho_old.resize(N);
+        for (int q = scalar ? 3 : 0; q < nq; ++q) { a[q].resize(N); b[q].resize(N); }
 #pragma omp parallel for schedule(static)
         for (int i = 0; i < g.nx + 3; ++i) {
             const size_t lo = size_t(i) * si, hi = lo + si;
+            if (scalar) { for (size_t c = lo; c < hi; ++c) { Gx[c] = Gr[c] = Gt[c] = h[c] = K[c] = rt[c] = a[3][c] = b[3][c] = 0; rho[c] = mu[c] = 1; } continue; }
             for (size_t c = lo; c < hi; ++c) {
                 ux[c] = ur[c] = ut[c] = Gx[c] = Gr[c] = Gt[c] = h[c] = K[c] = div[c] = p[c] = 0;
                 rho[c] = mu[c] = 1; if (heated) rho_old[c] = 1;
@@ -249,13 +253,17 @@ struct Domain {
             double s = (h[c] - pr.hlo) * pr.di; if (s < 0 || s > pr.n - 1.000001) { worst = std::max(worst, std::abs(s < 0 ? s : s - pr.n) / pr.di); s = std::clamp(s, 0.0, pr.n - 1.000001); }
             int m = int(s); s -= m; auto f = [&](const vector<double>& t) { return t[m] + s * (t[m + 1] - t[m]); }; double unused; pr.rho_c1(m, s, rho[c], unused); mu[c] = f(pr.mu); K[c] = f(pr.K);
         }
-        hclip = std::max(hclip, worst);
+        hclip = std::max(hclip, worst); property_edges();
+    }
+    void property_edges() {
         for (auto* f : {&h, &K, &rho, &mu}) { if (periodic) wrap(*f); else { copyplane(*f, g.nx - 1, g.nx); } }
         if (!periodic) { for (size_t c = id(-1, -1, -1), e = c + si; c < e; ++c) { h[c] = K[c] = 0; rho[c] = mu[c] = 1; } }
         halo_properties();
 #pragma omp parallel for schedule(static)
         for (int i = 0; i < g.nx; ++i) for (int k = -1; k <= g.nt; ++k) {
-            size_t c = id(i, g.nr - 1, k), w = size_t(i + 1) * (g.nt + 2) + k + 1; Kw[w] = K[c] + q(i) * Re * Pr * (1 - g.c(g.nr - 1));
+            size_t c = id(i, g.nr - 1, k), w = size_t(i + 1) * (g.nt + 2) + k + 1;
+            if (F) { const int kk = (k + g.nt) % g.nt; double x = 0, y = 0; for (int a = 0; a < 2; ++a) for (int b = 0; b < 2; ++b) { const size_t v = size_t(2 * i + a + 1) * (F->g.nt + 2) + 2 * kk + b + 1; x += F->Kw[v]; y += F->muw[v]; } Kw[w] = x / 4; muw[w] = y / 4; mu[c + sj] = 2 * muw[w] - mu[c]; continue; }
+            Kw[w] = K[c] + q(i) * Re * Pr * (1 - g.c(g.nr - 1));
             double hw = pr.constant ? Kw[w] : pr.h_of_K(Kw[w]); muw[w] = pr.constant ? 1 : pr.lookup(pr.mu, hw); mu[c + sj] = 2 * muw[w] - mu[c];   // ghost: the face average is the wall value
         }
     }
@@ -290,6 +298,88 @@ if (heated) {
         if (heated) { if (periodic) wrap(div); else { copyplane(div, 0, -1); copyplane(div, g.nx - 1, g.nx); } halo(div, 0, false); }
     }
     struct HRow { vector<double> theta_row, theta_mp5, fx0, fx1, fr0, fr1, ft; HRow(int nt) : theta_row(size_t(nt) + 4), fx0(nt), fx1(nt), fr0(nt), fr1(nt), ft(nt + 1) {} };
+    // ---- the enthalpy on its own grid, twice as fine in x and theta (hgrid=2) ----
+    // Fine mass flux from the coarse one: faces that lie on coarse faces take its value with a linear slope (the mean is kept); the four faces inside a coarse cell are then chosen, with the smallest
+    // correction, so that each fine cell has the divergence of the coarse one minus what its own expansion differs from the mean of the four. After the projection this is continuity in every fine cell.
+    void fine_flux() {
+        Domain& f = *F; const int nx = g.nx, nr = g.nr, nt = g.nt; const double hx = g.dx / 2, ht = g.dth / 2;
+#pragma omp parallel for schedule(static)
+        for (int i = 0; i <= nx; ++i) for (int j = 0; j < nr; ++j) for (int k = 0; k < nt; ++k) {
+            const int kp = (k + 1) % nt, km = (k + nt - 1) % nt; const double v = Gx[id(i, j, k)], st = (Gx[id(i, j, kp)] - Gx[id(i, j, km)]) / 8; f.Gx[f.id(2 * i, j, 2 * k)] = v - st; f.Gx[f.id(2 * i, j, 2 * k + 1)] = v + st;
+            if (i == nx) continue;
+            const int ip = std::min(i + 1, nx - 1), im = std::max(i - 1, 0); const double wx = 0.25 / (ip - im);
+            const double gt = Gt[id(i, j, k)], sx = wx * (Gt[id(ip, j, k)] - Gt[id(im, j, k)]); f.Gt[f.id(2 * i, j, 2 * k)] = gt - sx; f.Gt[f.id(2 * i + 1, j, 2 * k)] = gt + sx;
+            if (j) { const double gr = Gr[id(i, j, k)], rx = wx * (Gr[id(ip, j, k)] - Gr[id(im, j, k)]), rth = (Gr[id(i, j, kp)] - Gr[id(i, j, km)]) / 8; for (int a = 0; a < 2; ++a) for (int b = 0; b < 2; ++b) f.Gr[f.id(2 * i + a, j, 2 * k + b)] = gr + (a ? rx : -rx) + (b ? rth : -rth); }
+            else for (int a = 0; a < 2; ++a) for (int b = 0; b < 2; ++b) { f.Gr[f.id(2 * i + a, 0, 2 * k + b)] = 0; f.Gr[f.id(2 * i + a, nr, 2 * k + b)] = 0; }
+        }
+#pragma omp parallel for schedule(static)
+        for (int i = 0; i < nx; ++i) for (int j = 0; j < nr; ++j) { const double ir = 1 / g.c(j), idr = ir / g.dr[j], ix = 1 / hx, it = ir / ht; f.Gt[f.id(2 * i, j, 2 * nt)] = f.Gt[f.id(2 * i, j, 0)]; f.Gt[f.id(2 * i + 1, j, 2 * nt)] = f.Gt[f.id(2 * i + 1, j, 0)];
+            for (int k = 0; k < nt; ++k) { const size_t c[2][2] = {{f.id(2 * i, j, 2 * k), f.id(2 * i, j, 2 * k + 1)}, {f.id(2 * i + 1, j, 2 * k), f.id(2 * i + 1, j, 2 * k + 1)}}; double X[2], T[2], e[2][2], m = 0;
+                for (int b = 0; b < 2; ++b) X[b] = 0.5 * (f.Gx[c[0][b]] + f.Gx[c[1][b] + f.si]); for (int a = 0; a < 2; ++a) T[a] = 0.5 * (f.Gt[c[a][0]] + f.Gt[c[a][1] + 1]);
+                for (int a = 0; a < 2; ++a) for (int b = 0; b < 2; ++b) { const size_t q = c[a][b]; const double D = ((a ? f.Gx[q + f.si] - X[b] : X[b] - f.Gx[q])) * ix + (g.rf[j + 1] * f.Gr[q + f.sj] - g.rf[j] * f.Gr[q]) * idr + ((b ? f.Gt[q + 1] - T[a] : T[a] - f.Gt[q])) * it; e[a][b] = -D - f.rt[q]; m += e[a][b] / 4; }
+                for (auto& row : e) for (double& v : row) v -= m;   // what is left sums to zero; the mean belongs to the coarse continuity
+                const double f1 = -(3 * e[1][0] + 2 * e[1][1] + e[0][1]) / 4, f2 = f1 + e[1][0], f3 = f2 + e[1][1], f4 = f3 + e[0][1];
+                f.Gx[c[1][0]] = X[0] + f1 * hx; f.Gx[c[1][1]] = X[1] - f3 * hx; f.Gt[c[1][1]] = T[1] + f2 * ht * g.c(j); f.Gt[c[0][1]] = T[0] - f4 * ht * g.c(j); } }
+    }
+    // Value of h a mass flux G carries through a face, from the four cells across it: the same choice as in enthalpy_rate (fine_defect would show a difference)
+    double face_h(double G, double m2, double m1, double p1, double p2) const {
+        if (!koren || std::min(m1, p1) >= guard) return 0.5 * (m1 + p1);
+        const double U = G > 0 ? m1 : p1, a = G > 0 ? m1 - m2 : p1 - p2, d = G > 0 ? p1 - m1 : m1 - p1; return a * d > 0 ? U + 0.5 * std::copysign(std::min({2 * std::abs(d), (std::abs(a) + 2 * std::abs(d)) / 3, 2 * std::abs(a)}), d) : U;
+    }
+    // The expansion of a fine cell depends on the fluxes through the faces inside the coarse cell, and these on the expansion. Those four faces touch only the four fine cells of one coarse cell, so the two are made
+    // consistent there, cell by cell: each correction of the fluxes changes the rates rt, what remains is corrected again. At the end div G + rt is the same number in all four cells: the error of continuity of the coarse cell.
+    void settle_inner_fluxes() {
+        Domain& f = *F; const int nx = g.nx, nr = g.nr, nt = g.nt; const double hx = g.dx / 2, ht = g.dth / 2; double worst = 0; long most = 0; const size_t S = f.si;
+#pragma omp parallel for schedule(static) reduction(max : worst, most)
+        for (int i = 0; i < nx; ++i) for (int j = 0; j < nr; ++j) { const double ir = 1 / g.c(j), idr = ir / g.dr[j], ix = 1 / hx, it = ir / ht; f.Gt[f.id(2 * i, j, 2 * nt)] = f.Gt[f.id(2 * i, j, 0)]; f.Gt[f.id(2 * i + 1, j, 2 * nt)] = f.Gt[f.id(2 * i + 1, j, 0)];
+            for (int k = 0; k < nt; ++k) { const size_t c[4] = {f.id(2 * i, j, 2 * k), f.id(2 * i, j, 2 * k + 1), f.id(2 * i + 1, j, 2 * k), f.id(2 * i + 1, j, 2 * k + 1)}; double e[4], w[4], m = 0, big = 0;
+                for (int q = 0; q < 4; ++q) { const size_t u = c[q]; w[q] = pr.drho(f.h[u]) / f.rho[u]; e[q] = -((f.Gx[u + S] - f.Gx[u]) * ix + (g.rf[j + 1] * f.Gr[u + f.sj] - g.rf[j] * f.Gr[u]) * idr + (f.Gt[u + 1] - f.Gt[u]) * it + f.rt[u]); m += e[q] / 4; }
+                for (double& v : e) { v -= m; big = std::max(big, std::abs(v)); }
+                const double* h = f.h.data(); int n = 0;
+                for (; n < 40 && big > 1e-12; ++n) { const double f1 = -(3 * e[2] + 2 * e[3] + e[1]) / 4, f2 = f1 + e[2], f3 = f2 + e[3], f4 = f3 + e[1]; double d[4] = {0, 0, 0, 0};
+                    auto pass = [&](FTVector<double>& G, int s, int t, size_t st, double add, double scale) { const size_t u = c[t]; const double g0 = G[u], g1 = g0 + add * scale, m2 = h[c[s] - st], m1 = h[c[s]], p1 = h[u], p2 = h[u + st];   // from cell s into cell t
+                        const double v0 = face_h(g0, m2, m1, p1, p2), v1 = face_h(g1, m2, m1, p1, p2); G[u] = g1; d[s] += w[s] * (g1 * (m1 - v1) - g0 * (m1 - v0)) / scale; d[t] -= w[t] * (g1 * (p1 - v1) - g0 * (p1 - v0)) / scale; };
+                    pass(f.Gx, 0, 2, S, f1, hx); pass(f.Gx, 1, 3, S, -f3, hx); pass(f.Gt, 2, 3, 1, f2, ht * g.c(j)); pass(f.Gt, 0, 1, 1, -f4, ht * g.c(j));
+                    m = 0; for (int q = 0; q < 4; ++q) { f.rt[c[q]] += d[q]; e[q] = -d[q]; m += e[q] / 4; } big = 0; for (double& v : e) { v -= m; big = std::max(big, std::abs(v)); } }
+                worst = std::max(worst, big); most = std::max(most, long(n)); } }
+        inner_left = worst; inner_most = int(most);
+    }
+    double fine_defect() const { const Domain& f = *F; double m = 0;   // largest error of continuity in a fine cell
+#pragma omp parallel for schedule(static) reduction(max : m)
+        for (int i = 0; i < f.g.nx; ++i) for (int j = 0; j < f.g.nr; ++j) for (int k = 0; k < f.g.nt; ++k) { const size_t c = f.id(i, j, k); m = std::max(m, std::abs((f.Gx[c + f.si] - f.Gx[c]) / f.g.dx + (g.rf[j + 1] * f.Gr[c + f.sj] - g.rf[j] * f.Gr[c]) / (g.c(j) * g.dr[j]) + (f.Gt[c + 1] - f.Gt[c]) / (g.c(j) * f.g.dth) + f.rt[c])); } return m; }
+    void coarsen(const FTVector<double>& f, FTVector<double>& c) const {   // mean of the four fine cells
+#pragma omp parallel for schedule(static)
+        for (int i = 0; i < g.nx; ++i) for (int j = 0; j < g.nr; ++j) for (int k = 0; k < g.nt; ++k) { const size_t u = F->id(2 * i, j, 2 * k), v = u + F->si; c[id(i, j, k)] = 0.25 * (f[u] + f[u + 1] + f[v] + f[v + 1]); }
+    }
+    void coarse_properties() { F->properties(); coarse_from_fine(); }
+    void coarse_from_fine() { coarsen(F->h, h); coarsen(F->rho, rho); coarsen(F->mu, mu); coarsen(F->K, K); hclip = std::max(hclip, F->hclip); property_edges(); }
+    void refine_enthalpy(double b, double xh, double rimp) { F = std::make_unique<Domain>(Grid(2 * g.nx, g.nr, 2 * g.nt, g.Lx, b), pr, false, Re, Pr, 0, Q, xh, rimp, true); spread_h(); }
+    void spread_h() {   // fine enthalpy from the coarse one: linear in each cell, slopes limited so that no new extremes arise; the mean is kept
+        auto lim = [](double l, double r) { return l * r > 0 ? std::copysign(std::min({2 * std::abs(l), 2 * std::abs(r), 0.5 * std::abs(l + r)}), l) : 0.0; };
+#pragma omp parallel for schedule(static)
+        for (int i = 0; i < g.nx; ++i) for (int j = 0; j < g.nr; ++j) for (int k = 0; k < g.nt; ++k) { const size_t c = id(i, j, k); const int kp = (k + 1) % g.nt, km = (k + g.nt - 1) % g.nt; const double v = h[c], sx = i + 1 < g.nx ? 0.25 * lim(v - (i ? h[c - si] : 0), h[c + si] - v) : 0, st = 0.25 * lim(v - h[id(i, j, km)], h[id(i, j, kp)] - v);
+            for (int a = 0; a < 2; ++a) for (int b = 0; b < 2; ++b) F->h[F->id(2 * i + a, j, 2 * k + b)] = v + (a ? sx : -sx) + (b ? st : -st); }
+    }
+    void h_rhs() {   // on the fine grid: what rhs() does for the enthalpy on the common one
+        const int nt = g.nt; const double kap = 1 / (Re * Pr), idt = 1 / g.dth; if (L.empty()) { L.resize(4); L[3].resize(size_t(g.nx) * std::max(jimp, 1) * nt); } a[3].swap(b[3]);
+#pragma omp parallel
+        { HRow wk(nt);
+#pragma omp for schedule(static)
+        for (int i = 0; i < g.nx; ++i) for (int j = 0; j < g.nr; ++j) { const size_t c0 = id(i, j, 0); enthalpy_rate(i, j, &b[3][c0], wk);
+            if (j < jimp) for (int k = 0; k < nt; ++k) { const size_t c = c0 + k; L[3][(size_t(i) * jimp + j) * nt + k] = kap * idt * idt / (g.c(j) * g.c(j)) * (K[c + 1] - 2 * K[c] + K[c - 1]) / rho[c]; } } }
+    }
+    void h_advance(int s, double dt) {
+        const int nt = g.nt; const double al = AL[s] * dt;
+#pragma omp parallel
+        { vector<double> A(nt), B(nt), C(nt), w(nt), d(nt);
+#pragma omp for schedule(static)
+        for (int i = 0; i < g.nx; ++i) for (int j = 0; j < g.nr; ++j) { const size_t c0 = id(i, j, 0); const double *n1 = &b[3][c0], *n0 = &a[3][c0];
+            for (int k = 0; k < nt; ++k) d[k] = dt * (GA[s] * n1[k] + ZE[s] * n0[k]);
+            if (j < jimp) { const double* l = &L[3][(size_t(i) * jimp + j) * nt]; const double e = 0.5 * al / std::pow(g.dth * g.c(j), 2) / (Re * Pr); auto gam = [&](size_t u) { double dh = h[u] - h[u - 1]; return std::abs(dh) > 1e-9 ? (K[u] - K[u - 1]) / dh : 1.0; };
+                for (int k = 0; k < nt; ++k) { const size_t c = c0 + k; A[k] = -e * gam(c) / rho[c]; C[k] = -e * gam(c + 1) / rho[c]; B[k] = 1 - A[k] - C[k]; d[k] += al * l[k]; } cyclic(nt, A.data(), B.data(), C.data(), d.data(), w.data()); }
+            std::copy(d.begin(), d.end(), &a[3][c0]); } }   // dh kept aside: h of the neighbours is still needed
+        properties(true);
+    }
     // dh/dt on one row of cells from the present G, h, K: (h div G - div(flux)) / rho; without the theta-conduction where that is implicit (j < jimp)
     void enthalpy_rate(int i, int j, double* R3, HRow& wk) const {
         const double idx = 1 / g.dx, idt = 1 / g.dth, kap = 1 / (Re * Pr); const int nt = g.nt, nr = g.nr; const size_t si = this->si, sj = this->sj;
@@ -439,13 +529,13 @@ if (!mp5) {
             if (j == 0) for (int k = 0; k < nt; ++k) { const size_t c = c0 + k; const int hh = nt / 2;
                 auto hr = [&](int q) { q = (q + nt) % nt; return 0.5 * if1 * (ur[c0 + sj + q] + ur[c0 + sj + (q + hh) % nt]); };   // d u_r / dr on the axis
                 R2[k] -= if1 * (0.25 * (Gr[c] + Gr[c - 1]) * (ut[c] + ut[c - sj]) - nu * 0.25 * (mu[c] + mu[c - 1] + mu[c - sj] + mu[c - sj - 1]) * (hr(k) - hr(k - 1)) * idt); }   // tau_r_theta there is mu d/dtheta (d u_r / dr)
-            if (heated) enthalpy_rate(i, j, &b[3][c0], wk);
+            if (heated && !F) enthalpy_rate(i, j, &b[3][c0], wk);
             if (j < jimp) for (int k = 0; k < nt; ++k) { const size_t c = c0 + k, l = (size_t(i) * jimp + j) * nt + k; double e = nu * idt * idt * ir * ir;
                 auto m4 = [&](size_t d, size_t s) { return 0.25 * (mu[d] + mu[d - s] + mu[d - 1] + mu[d - 1 - s]); };
                 L[0][l] = e * (m4(c + 1, si) * (ux[c + 1] - ux[c]) - m4(c, si) * (ux[c] - ux[c - 1]));
                 L[1][l] = j ? nu * idt * idt * if0 * if0 * (m4(c + 1, sj) * (ur[c + 1] - ur[c]) - m4(c, sj) * (ur[c] - ur[c - 1])) : 0;
                 L[2][l] = 2 * e * (mu[c] * (ut[c + 1] - ut[c]) - mu[c - 1] * (ut[c] - ut[c - 1]));
-                if (heated) L[3][l] = kap * idt * idt * ir * ir * (K[c + 1] - 2 * K[c] + K[c - 1]) / rho[c];
+                if (heated && !F) L[3][l] = kap * idt * idt * ir * ir * (K[c + 1] - 2 * K[c] + K[c - 1]) / rho[c];
             }
         }
         }
@@ -453,6 +543,7 @@ if (!mp5) {
     // d rho / dt = rho'(h) dh/dt with the predicted G, at the end of the sub-step. The difference (rho - rho_old) / (al dt) instead carries a term 0.5 rho'' (dh)^2 / (al dt)
     // that depends on the sub-step length: the mass flux then wobbles between sub-steps and heat is lost, about 1% of the wall heat at dt = 4e-3.
     void expansion_rate() {
+        if (F) { fine_flux(); F->expansion_rate(); settle_inner_fluxes(); if (rt.empty()) rt.resize(rho.size()); coarsen(F->rt, rt); return; }
         const int nt = g.nt; if (rt.empty()) rt.resize(rho.size());
 #pragma omp parallel
         { HRow wk(nt);
@@ -468,23 +559,24 @@ if (!mp5) {
     }
     vector<FTVector<double>> L;
     void stage(int s, double dt, const Domain* gen) {
-        const int nx = g.nx, nr = g.nr, nt = g.nt, nq = heated ? 4 : 3; const double al = AL[s] * dt; if (L.empty()) {
+        const int nx = g.nx, nr = g.nr, nt = g.nt, nq = heated && !F ? 4 : 3; const double al = AL[s] * dt; if (L.empty()) {
             const size_t stride = size_t(std::max(jimp, 1)) * nt, len = size_t(nx) * stride;
             L.resize(4); for (auto& v : L) v.resize(len);
 #pragma omp parallel for schedule(static)
             for (int i = 0; i < nx; ++i) for (auto& v : L) std::fill(v.data() + size_t(i)*stride, v.data() + size_t(i+1)*stride, 0.0);
         }
         for (int q = 0; q < nq; ++q) a[q].swap(b[q]);   // a: previous stage, b: this one
+        Domain& H = F ? *F : *this;   // the grid of the enthalpy, for its budget
         auto total = [&](bool e) { double t = 0;
 #pragma omp parallel for schedule(static) reduction(+ : t)
-            for (int i = 0; i < nx; ++i) for (int j = 0; j < nr; ++j) for (int k = 0; k < nt; ++k) { const size_t c = id(i, j, k); t += rho[c] * (e ? h[c] : 1) * g.c(j) * g.dr[j]; } return t * g.dx * g.dth; };
+            for (int i = 0; i < H.g.nx; ++i) for (int j = 0; j < nr; ++j) for (int k = 0; k < H.g.nt; ++k) { const size_t c = H.id(i, j, k); t += H.rho[c] * (e ? H.h[c] : 1) * g.c(j) * g.dr[j]; } return t * H.g.dx * H.g.dth; };
         const bool mon = watch && heated && !periodic; if (mon && s == 0) { bal.E0 = total(true); bal.M0 = total(false); bal.fe = bal.fm = 0; }
-        rhs(L); auto& rold = rho_old;
+        rhs(L); if (F) F->h_rhs(); auto& rold = rho_old;
         if (mon) { double B = 0;   // minus the sum of the discrete flux divergence: only the boundary fluxes are left
 #pragma omp parallel for schedule(static) reduction(+ : B)
-            for (int i = 0; i < nx; ++i) for (int j = 0; j < nr; ++j) for (int k = 0; k < nt; ++k) { const size_t c = id(i, j, k); const double r = g.c(j), dG = (Gx[c + si] - Gx[c]) / g.dx + (g.rf[j + 1] * Gr[c + sj] - g.rf[j] * Gr[c]) / (r * g.dr[j]) + (Gt[c + 1] - Gt[c]) / (r * g.dth); B -= (h[c] * dG - b[3][c] * rho[c]) * r * g.dr[j]; }
+            for (int i = 0; i < H.g.nx; ++i) for (int j = 0; j < nr; ++j) for (int k = 0; k < H.g.nt; ++k) { const size_t c = H.id(i, j, k); const double r = g.c(j), dG = (H.Gx[c + H.si] - H.Gx[c]) / H.g.dx + (g.rf[j + 1] * H.Gr[c + H.sj] - g.rf[j] * H.Gr[c]) / (r * g.dr[j]) + (H.Gt[c + 1] - H.Gt[c]) / (r * H.g.dth); B -= (H.h[c] * dG - H.b[3][c] * H.rho[c]) * r * g.dr[j]; }
             double in = 0, out = 0; for (int j = 0; j < nr; ++j) for (int k = 0; k < nt; ++k) { const double dA = g.c(j) * g.dr[j] * g.dth; in += Gx[id(0, j, k)] * dA; out += Gx[id(nx, j, k)] * dA; }
-            B *= g.dx * g.dth; bal.fe += dt * (GA[s] * B + ZE[s] * bal.last); bal.last = B; if (rate) bal.fm += dt * GA[s] * (in - out); static double pm = 0; if (rate) bal.fm += dt * ZE[s] * pm; pm = in - out; }
+            B *= H.g.dx * H.g.dth; bal.fe += dt * (GA[s] * B + ZE[s] * bal.last); bal.last = B; if (rate) bal.fm += dt * GA[s] * (in - out); static double pm = 0; if (rate) bal.fm += dt * ZE[s] * pm; pm = in - out; }
         const int i0 = periodic ? 0 : 1;
 #pragma omp parallel
         {
@@ -512,7 +604,7 @@ if (!mp5) {
         if (heated) {
             // Preserve the old density without copying it; properties rewrites the current field.
             rho.swap(rho_old);
-            properties(true);
+            if (F) { F->h_advance(s, dt); coarse_from_fine(); } else properties(true);
         }
         const bool inst = heated && rate; auto expansion = [&](size_t c) { return inst ? rt[c] : (rho[c] - rold[c]) / al; };   // d rho / dt
         if (periodic) std::copy(&Gx[id(0, -1, -1)], &Gx[id(0, -1, -1)] + si, &Gx[id(nx, -1, -1)]);
@@ -599,23 +691,29 @@ if (!mp5) {
             for (int i = 0; i < nx; ++i) for (int j = 0; j < nr; ++j) for (int k = 0; k < nt; ++k) dm = std::max(dm, std::abs(defect(id(i, j, k), j)));
             divmax = dm; time += dt;
         }
+        if (F) { expansion_rate(); if (s == 2) fine_div = fine_defect(); }   // the last projection changed the flux: its own expansion once more
         if (!periodic && heated) velocities_pipelined(tile); else velocities();
         if (mon) { double in = 0, out = 0; for (int j = 0; j < nr; ++j) for (int k = 0; k < nt; ++k) { const double dA = g.c(j) * g.dr[j] * g.dth; in += Gx[id(0, j, k)] * dA; out += Gx[id(nx, j, k)] * dA; } if (!rate) bal.fm += al * (in - out);
             if (s == 2) { double Q = 0; for (int i = 0; i < nx; ++i) Q += q(i) * 2 * M_PI * g.dx; bal.energy = Q ? (total(true) - bal.E0 - bal.fe) / dt / Q : 0; bal.mass = (total(false) - bal.M0 - bal.fm) / dt / in; } }
     }
     // bal: energy and mass that appear or vanish in one step, as a share of the wall heat and of the inlet mass flux
-    int passes = 2, most_passes = 0; double guard = 1e300; bool force = true, koren = true, mp5 = false, rate = false, watch = false; struct Balance { double E0 = 0, M0 = 0, fe = 0, fm = 0, last = 0, energy = 0, mass = 0; } bal; vector<double> outprev; double inlet(int j) const { return 2 * (1 - g.c(j) * g.c(j)); }
-    void start() { for (auto pq : {std::pair(&Gx, &ux), std::pair(&Gr, &ur), std::pair(&Gt, &ut)}) *pq.first = *pq.second; if (heated) { properties();
+    std::string scalar_file; double fine_div = 0, inner_left = 0; int inner_most = 0; int passes = 2, most_passes = 0; double guard = 1e300; bool force = true, koren = true, mp5 = false, rate = false, watch = false; struct Balance { double E0 = 0, M0 = 0, fe = 0, fm = 0, last = 0, energy = 0, mass = 0; } bal; vector<double> outprev; double inlet(int j) const { return 2 * (1 - g.c(j) * g.c(j)); }
+    void start() { for (auto pq : {std::pair(&Gx, &ux), std::pair(&Gr, &ur), std::pair(&Gt, &ut)}) *pq.first = *pq.second; if (heated) { if (F) coarse_properties(); else properties();
 #pragma omp parallel for
             for (int i = 0; i <= g.nx; ++i) for (int j = 0; j < g.nr; ++j) for (int k = 0; k < g.nt; ++k) { size_t c = id(i, j, k); Gx[c] *= 0.5 * (rho[c] + rho[c - si]); } }
-        velocities(); }
+        velocities(); if (F) expansion_rate(); }
     // rate of the explicit diffusion terms (viscosity and conduction), estimated cell by cell from local coefficients, not a proven bound: the RK3 limit on the real axis is 2.51 / rate. theta is implicit for j < jimp
     double diffusion_rate() const { double m = 0; const double kap = 1 / (Re * Pr);
 #pragma omp parallel for reduction(max : m)
         for (int i = 0; i < g.nx; ++i) for (int j = 0; j < g.nr; ++j) { const double w = 4 * (1 / (g.dx * g.dx) + 1 / (g.dr[j] * g.dr[j]) + (j < jimp ? 0 : 1 / std::pow(g.c(j) * g.dth, 2)));
-            for (int k = 0; k < g.nt; ++k) { const size_t c = id(i, j, k); m = std::max(m, w * std::max(4. / 3 * mu[c] / Re, heated ? kap * pr.dK(h[c]) : 0.0) / rho[c]); } }
-        return m; }
+            for (int k = 0; k < g.nt; ++k) { const size_t c = id(i, j, k); m = std::max(m, w * std::max(scalar ? 0.0 : 4. / 3 * mu[c] / Re, heated && !F ? kap * pr.dK(h[c]) : 0.0) / rho[c]); } }
+        return F ? std::max(m, F->diffusion_rate()) : m; }
     double cfl(double dt) const { double m = 0;
+        if (scalar) {
+#pragma omp parallel for reduction(max : m)
+            for (int i = 0; i < g.nx; ++i) for (int j = 0; j < g.nr; ++j) for (int k = 0; k < g.nt; ++k) { const size_t c = id(i, j, k); m = std::max(m, (std::abs(Gx[c]) / g.dx + std::abs(Gr[c]) / g.dr[j] + std::abs(Gt[c]) / (g.c(j) * g.dth)) / rho[c]); }
+            return m * dt; }
+        if (F) m = F->cfl(1);
 #pragma omp parallel for reduction(max : m)
         for (int i = 0; i < g.nx; ++i) for (int j = 0; j < g.nr; ++j) for (int k = 0; k < g.nt; ++k) { size_t c = id(i, j, k); m = std::max(m, std::abs(ux[c]) / g.dx + std::abs(ur[c]) / g.dr[j] + std::abs(ut[c]) / (g.c(j) * g.dth)); }
         return m * dt; }
