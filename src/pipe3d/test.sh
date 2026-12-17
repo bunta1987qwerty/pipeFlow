@@ -17,6 +17,9 @@ $P $c steps=400 ckpt=0 adv=mp5 out=$D/mp5 > $D/mp5.log; h=$(num $D/mp5.log 'heat
 w=$(python3 -c "
 import csv
 a,b=[[float(r['T_wall']) for r in csv.DictReader(open('$D/'+n+'_pipe_wall.csv'))] for n in ('mp5','one')]; print('%.4f'%(max(abs(x-y) for x,y in zip(a,b))/(max(b)-301.15)))"); ok "adv=mp5: heat balance ($h %), $x of the volume colder than the inlet, wall temperature differs by $w of its rise" "abs($h) < 0.01 and $x < 1e-3 and 0 < $w < 0.05"
+# 3c. the test scheme `guarded`: balance, and limited everywhere when its threshold is above every enthalpy
+$P $c steps=400 ckpt=0 adv=guarded out=$D/gu > $D/gu.log; h=$(num $D/gu.log 'heat [^ ]*%'); x=$(num $D/gu.log 'cold [^ ]*'); $P $c steps=400 ckpt=0 adv=guarded guard=1e9 out=$D/gl > $D/gl.log
+cmp -s $D/gl_pipe_wall.csv $D/one_pipe_wall.csv; e=$?; ok "adv=guarded: heat balance ($h %), $x of the volume colder than the inlet; equal to the default scheme with a threshold above all enthalpies (cmp $e)" "abs($h) < 0.2 and $x < 1e-4 and $e == 0"
 # 4. stop and resume gives the same fields and averages
 $P $c steps=200 ckpt=200 out=$D/two > /dev/null; $P $c steps=200 ckpt=200 restart=$D/two.ckpt resume=1 out=$D/res > /dev/null
 e=$(python3 compare_ckpt.py $D/one.ckpt $D/res.ckpt | grep -v field=p | sed 's/.*relative_L2=\([^ ]*\).*/\1/' | sort -g | tail -1); ok "restart: largest field difference $e" "$e < 1e-12"; cmp -s $D/one_pipe_wall.csv $D/res_pipe_wall.csv && s=1 || s=0; ok "restart: same averages" "$s == 1"
@@ -29,7 +32,7 @@ a,b=[[float(r['T_wall']) for r in csv.DictReader(open('$D/'+n+'_pipe_wall.csv'))
 # 6. acceleration on the axis: the exact flow crosses it, and the error in the innermost rings must fall with the grid
 e=$($P mode=accel | grep '  ut' | awk -F: '{print $2}' | awk '{print $1}' | tr '\n' ' '); set -- $e; ok "acceleration next to the axis: errors $e on three grids" "$3 < 0.1 and $3 < 0.7 * $2 and $2 < 0.5 * $1"
 # 7. operators of the energy budget on an exact field
-e=$(for n in 32 64; do python3 "$(dirname "$0")/budget.py" --test $n; done | sed 's/.*r < 0.9 \([^;]*\);.*/\1/' | tr '\n' ' '); set -- $e; ok "budget operators: errors $e on 32 and 64 rings" "$2 < 0.1 and $2 < 0.4 * $1"
+e=$(for n in 32 64; do python3 budget.py --test $n; done | sed 's/.*r < 0.9 \([^;]*\);.*/\1/' | tr '\n' ' '); set -- $e; ok "budget operators: errors $e on 32 and 64 rings" "$2 < 0.1 and $2 < 0.4 * $1"
 # 7b. time record and kept checkpoints: the record equals the averages file of the same single sample
 $P nx=16 ngen=8 nr=16 nt=16 steps=4 ckpt=2 keep=1 series=4 stat_from=0 stat_every=4 out=$D/se > /dev/null; e=$(python3 - $D/se <<'PY'
 import sys, csv, struct

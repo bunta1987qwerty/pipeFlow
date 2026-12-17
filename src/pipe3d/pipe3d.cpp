@@ -296,11 +296,11 @@ if (heated) {
         const double *Gx = this->Gx.data(), *Gr = this->Gr.data(), *Gt = this->Gt.data(), *rho = this->rho.data(), *h = this->h.data(), *K = this->K.data();
         const double ir = 1 / g.c(j), f1 = g.rf[j + 1], f0 = g.rf[j], idr = 1 / g.dr[j], id1 = 1 / g.drc[j + 1], id0 = 1 / g.drc[j], ex = j < jimp ? 0 : 1; const size_t c0 = id(i, j, 0);
         auto &theta_row = wk.theta_row, &fx0 = wk.fx0, &fx1 = wk.fx1, &fr0 = wk.fr0, &fr1 = wk.fr1, &ft = wk.ft;
-                const double qw = q(i); const bool wall = j == nr - 1;
+                const double qw = q(i); const bool wall = j == nr - 1; const double gd = guard;
                 // advected h on a face, from the four cells across it: mean of the two neighbours, or Koren's limited upwind-biased value (no new extrema)
                 auto sel = [](bool test, double x, double y) { uint64_t a,b; std::memcpy(&a,&x,8);std::memcpy(&b,&y,8); uint64_t m=uint64_t(0)-uint64_t(test); a=(a&m)|(b&~m); std::memcpy(&x,&a,8); return x; };
                 auto lim = [&](double G, double m2, double m1, double p1, double p2) { bool pos=G>0; const double U=sel(pos,m1,p1), a=sel(pos,m1-m2,p1-p2), d=sel(pos,p1-m1,m1-p1);
-                    const double v=std::min(std::min(2*std::abs(d),(std::abs(a)+2*std::abs(d))/3),2*std::abs(a)); return U + sel(a*d>0,0.5*std::copysign(v,d),0.0); };
+                    const double v=std::min(std::min(2*std::abs(d),(std::abs(a)+2*std::abs(d))/3),2*std::abs(a)); const double lv=U + sel(a*d>0,0.5*std::copysign(v,d),0.0); return sel(std::min(m1,p1)<gd,lv,0.5*(m1+p1)); };   // guarded: limited only where a neighbour is within `guard` of the inlet value, the mean of the two cells elsewhere
                 if (koren) {
                     const double* H = h + c0; const ptrdiff_t S = si, J = sj; double* hp = theta_row.data(); std::copy(H, H+nt, hp+2); hp[0]=H[nt-2]; hp[1]=H[nt-1]; hp[nt+2]=H[0]; hp[nt+3]=H[1];
                     const double* xm2 = H - (i > 0 ? 2*S : S); const double* xp2 = H + (i+1 < g.nx ? 2*S : S);
@@ -604,7 +604,7 @@ if (!mp5) {
             if (s == 2) { double Q = 0; for (int i = 0; i < nx; ++i) Q += q(i) * 2 * M_PI * g.dx; bal.energy = Q ? (total(true) - bal.E0 - bal.fe) / dt / Q : 0; bal.mass = (total(false) - bal.M0 - bal.fm) / dt / in; } }
     }
     // bal: energy and mass that appear or vanish in one step, as a share of the wall heat and of the inlet mass flux
-    int passes = 2, most_passes = 0; bool force = true, koren = true, mp5 = false, rate = false, watch = false; struct Balance { double E0 = 0, M0 = 0, fe = 0, fm = 0, last = 0, energy = 0, mass = 0; } bal; vector<double> outprev; double inlet(int j) const { return 2 * (1 - g.c(j) * g.c(j)); }
+    int passes = 2, most_passes = 0; double guard = 1e300; bool force = true, koren = true, mp5 = false, rate = false, watch = false; struct Balance { double E0 = 0, M0 = 0, fe = 0, fm = 0, last = 0, energy = 0, mass = 0; } bal; vector<double> outprev; double inlet(int j) const { return 2 * (1 - g.c(j) * g.c(j)); }
     void start() { for (auto pq : {std::pair(&Gx, &ux), std::pair(&Gr, &ur), std::pair(&Gt, &ut)}) *pq.first = *pq.second; if (heated) { properties();
 #pragma omp parallel for
             for (int i = 0; i <= g.nx; ++i) for (int j = 0; j < g.nr; ++j) for (int k = 0; k < g.nt; ++k) { size_t c = id(i, j, k); Gx[c] *= 0.5 * (rho[c] + rho[c - si]); } }

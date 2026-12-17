@@ -57,7 +57,13 @@ for a, c, g, t in zip(ax, "AB", ("Up", "No"), ("(a) upward flow", "(b) no gravit
     if c == "B": V["tThreeMeanGapBase"], V["tThreeMeanGapCoarse"] = (f"{np.mean((m[k] - m[k + '_central'])[z5]):.1f}" for k in ("base", "coarse"))
     if c == "B": assert all((np.maximum.accumulate(v[q]) - v[q]).max() < 1 for v in m.values()), "text: no peak without gravity"
     if c == "B": assert all((x[z5] > 0).all() for x in d) , "text: all schemes hotter on the finer of the two grids"
-ax[0].set_ylabel("wall temperature [°C]"); h, l = ax[0].get_legend_handles_labels(); fig.legend(h, l, loc="lower center", ncol=4, bbox_to_anchor=(.5, -.13), columnspacing=1.2); fig.tight_layout(); fig.savefig(OUT / "figures/direct_schemes.pdf"); plt.close(fig)
+# central differences on a grid 1.5 times finer, without gravity: one run from a cold start (the central field of the main grid), one from a hot start (a limited field)
+F = wall("B_fine_central"); m = F.mean(0); mb = wall("B_base_central").mean(0); he = load(root / "cases/sco2/independent/he2021_dns_B.csv"); s = he["z_over_d"] >= 1; up, down = (zz >= 5) & (zz <= 25), (zz > 25) & (zz <= 38); z5 = up | down; e = np.interp(he["z_over_d"], zz, m) - he["T_wall_c"]
+ax[1].fill_between(zz, F.min(0), F.max(0), color="#e8641b", alpha=.18, lw=0); ax[1].plot(zz, m, color="#e8641b", ls=(0, (1, 1.1)), lw=1.8, label="central, finer grid")
+far = (zz >= 20) & (zz <= 38); V.update(tThreeFineColdDown=f"{(F[0] - mb)[far].mean():.1f}", tThreeFineHotDown=f"{(F[1] - mb)[far].mean():.1f}"); V.update(tThreeFineCold=f"{(F[0] - mb)[z5].mean():.1f}", tThreeFineHot=f"{(F[1] - mb)[z5].mean():.1f}", tThreeFineMean=f"{(m - mb)[z5].mean():.1f}", tThreeFineMax=f"{(m - mb)[z5].max():.1f}", tThreeFineStartUp=f"{(F[1] - F[0])[up].mean():.1f}", tThreeFineStartDown=f"{(F[1] - F[0])[down].mean():.1f}", tThreeFineHe=f"{e[s].mean():.1f}", tThreeFineRms=f"{np.sqrt(np.mean(e[s] ** 2)):.1f}", tThreeFineBelowLim=f"{(wall('B_base').mean(0) - m)[z5].mean():.1f}")
+assert min((x - mb)[far].mean() for x in F) > 2, "text: criterion met by both runs"
+V.update({f"tThreeRes{a}": f"{float(r['ratio']):.0f}" if a != "R" else f"{float(r['ratio']):.1f}" for a, r in zip("XRT", csv.DictReader(l for l in open(C / "resolution_A_8MPa.csv") if l[0] != "#"))})
+ax[0].set_ylabel("wall temperature [°C]"); h, l = ax[1].get_legend_handles_labels(); fig.legend(h, l, loc="lower center", ncol=4, bbox_to_anchor=(.5, -.13), columnspacing=1.2); fig.tight_layout(); fig.savefig(OUT / "figures/direct_schemes.pdf"); plt.close(fig)
 # second reference: the cases of Bae et al. at 8 MPa
 fig, ax = plt.subplots(1, 2, figsize=(6.6, 2.8), sharey=True)
 for a, c, g, t in zip(ax, "AB", ("Up", "No"), ("(a) upward flow", "(b) no gravity")):
@@ -85,6 +91,16 @@ p = {a["run"]: float(a["volume_fraction"]) for a in csv.DictReader(open(C / "col
 h = load(root / "cases/sco2/independent/he2021_dns_D.csv"); dl, dc = wall("D").mean(0), wall("D_central").mean(0); s = (zz >= 5) & (zz <= 38)
 for m, tag in ((dl, "Lim"), (dc, "Cen")): e = np.interp(h["z_over_d"], zz, m) - h["T_wall_c"]; V.update({f"tThreeD{tag}Rms": f"{np.sqrt(np.mean(e ** 2)):.1f}", f"tThreeD{tag}Low": f"{e.min():.1f}", f"tThreeD{tag}High": f"{e.max():.1f}"}); assert e.min() > 0, "text: hotter everywhere"
 V["tThreeDGap"] = f"{np.mean((dl - dc)[s]):.1f}"; V["tThreeBGap"] = f"{np.mean((wall('B_base').mean(0) - wall('B_base_central').mean(0))[s]):.1f}"
+# why the schemes differ: tests without gravity on the coarser grid, two copies each (means over 5 to 38 diameters)
+p = load(C / "heated_B_coarse_tests.csv"); z = p["x_over_d"]; w = int(round(.5 / (z[1] - z[0]))); i = np.arange(len(z)); a, b = np.maximum(i - w, 0), np.minimum(i + w + 1, len(z)); z5 = (zz >= 5) & (zz <= 38)
+def test(k): S = np.r_[0, np.cumsum((p[k + "_1"] + p[k + "_2"]) / 2 - 273.15)]; return np.interp(zz, z, (S[b] - S[a]) / (b - a))
+lim, cen = test("limited"), test("central"); gap = (lim - cen)[z5].mean(); V["tThreeWhyGap"] = f"{gap:.1f}"; he = load(root / "cases/sco2/independent/he2021_dns_B.csv"); s = (he["z_over_d"] >= 5) & (he["z_over_d"] <= 38); below = []
+for k, tag in (("coldflat", "Cold"), ("rhoonly", "Rho"), ("rhoconst", "Other")): V[f"tThreeWhy{tag}"] = f"{(test('limited_' + k) - test('central_' + k))[z5].mean():.1f}"
+for k, tag in (("guarded_0p05", "Hi"), ("guarded_0p005", "Lo")): g = test(k); V[f"tThreeWhyGuard{tag}"] = f"{(g - cen)[z5].mean():.1f}"; V[f"tThreeWhyShare{tag}"] = f"{100 * (lim - g)[z5].mean() / gap:.0f}"; below.append((he["T_wall_c"] - np.interp(he["z_over_d"], zz, g))[s].mean()); assert (lim - g)[z5].mean() > 2 * gap / 3, "text: criterion met"
+q8 = {r["scheme"]: r for r in csv.DictReader(l for l in open(C / "cold_fraction_coarse.csv") if l[0] != "#")}; V.update(tThreeWhyBelowLow=f"{min(below):.1f}", tThreeWhyBelowHigh=f"{max(below):.1f}", tThreeWhyColdCen=f"{100 * float(q8['central']['volume_fraction']):.0f}", tThreeWhyHeat=f"{max(float(q8[k]['heat_lost']) for k in q8):.2f}"); assert max(float(q8[k]["volume_fraction"]) for k in q8 if k[0] == "g") < 1e-5, "text: less than 0.001% of the volume"
+# the failed case with the limited scheme on a finer grid (a pipe of 25 diameters)
+p = load(C / "heated_A_8MPa_fine.csv"); z = p["x_over_d"]; w = int(round(.5 / (z[1] - z[0]))); i = np.arange(len(z)); a, b = np.maximum(i - w, 0), np.minimum(i + w + 1, len(z)); S = np.r_[0, np.cumsum(p["T_wall_1"] - 273.15)]; m = np.interp(zz, z, (S[b] - S[a]) / (b - a)); q = (zz >= 2) & (zz <= 23); i = np.argmax(np.where(q, m, 0)); d = (m - lim8)[q]
+V.update(tThreeEightFinePeak=f"{m[i]:.1f}", tThreeEightFineAt=f"{zz[i]:.0f}", tThreeEightFineRms=f"{np.sqrt(np.mean(d ** 2)):.1f}", tThreeEightFineMax=f"{np.abs(d).max():.1f}", tThreeEightFineNem=f"{m[i] - r['T_wall_nemati_c'].max():.0f}"); assert abs(m[i] - lim8[near].max()) < 1, "text: criterion, the grid is not the cause"
 # length of the heated pipe, failed case: 30 and 40 diameters, over 5 to 25
 d = (wall("A_8MPa_30D") - wall("A_8MPa_40D"))[:, (zz >= 5) & (zz <= 25)]; V["tThreeLenRms"] = f"{np.sqrt(np.mean(d ** 2, 1)).max():.1f}"; V["tThreeLenMax"] = f"{np.abs(d).max():.1f}"
 # checks of the method: a time step about three times smaller (coarser grid), and the heat transfer with constant properties (those of CO2 at 8 MPa and 301.15 K)

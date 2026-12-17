@@ -1,0 +1,6 @@
+# B on 640 x 40 x 80 cells: share of the volume whose enthalpy is more than 1 kJ/kg below that of the inlet, mean over t = 570 to 650 and two copies; lowest enthalpy above that of the inlet [1e5 J/kg]; heat lost, % of the wall heat
+scheme,volume_fraction,lowest,heat_lost
+limited,0,-0.000,0.002
+central,0.0438,-2.048,-0.011
+guarded_0p05,0,-0.000,0.043
+guarded_0p005,2.99e-06,-0.033,0.046
