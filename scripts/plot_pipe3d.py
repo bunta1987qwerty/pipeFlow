@@ -140,4 +140,13 @@ for name, tag in (("koren", "Lim"), ("mp5", "Mp"), ("central", "Cen")):
     p = load(C / f"constant_properties_{name}.csv"); s = (p["x_over_d"] >= 15) & (p["x_over_d"] < 20); n = sum(k.startswith("T_wall_") for k in p)
     nu = np.mean([np.mean((30870 * 2e-3 / k_c / (p[f"T_wall_{j}"] - 301.15 - p[f"h_bulk_{j}"] * 1e5 / cp_c))[s]) for j in range(1, n + 1)]); nus.append(nu); V[f"tThreeNu{tag}"] = f"{nu:.1f}"
 V.update(tThreeNuNem=f"{nu_nemati:.1f}", tThreeNuGn=f"{nu_g:.1f}", tThreeNuOverNem=f"{100 * (nus[0] / nu_nemati - 1):.0f}", tThreeNuOverGn=f"{100 * (nus[0] / nu_g - 1):.0f}"); assert min(nus) > max(nu_nemati, nu_g), "text: stronger than both references"
+# heat flux next to the hot wall, split into turbulence, mean flow and conduction (near_wall_flux.py)
+W = {}; worst = 0
+for q in csv.DictReader(l for l in open(C / "near_wall_flux.csv") if l[0] != "#"): W.setdefault((q["run"].rsplit("_", 1)[0], int(q["x_over_d"]), float(q["wall_distance"])), []).append([float(q[k]) for k in ("turbulent", "conduction")]); worst = max(worst, abs(float(q["residual"])))
+Zs, Ys = (5, 10, 20, 30, 38), (.01, .02, .03, .05); W = {k: np.array(v) for k, v in W.items()}; dm, df = ({(z, y): W[f"B_{g}_central", z, y][:, 0].mean() - W[f"B_{g}_limited", z, y][:, 0].mean() for z in Zs for y in Ys} for g in ("main", "fine"))
+for g, t in (("main", "M"), ("fine", "F")):
+    for k, u in (("limited", "Lim"), ("central", "Cen")): a = W[f"B_{g}_{k}", 30, .02].mean(0); V.update({f"tThreeFlux{t}Tur{u}": f"{100 * a[0]:.0f}", f"tThreeFlux{t}Con{u}": f"{100 * a[1]:.0f}"})
+V.update(tThreeFluxRes=f"{100 * worst:.1f}", tThreeFluxSmaller=f"{sum(df[k] < dm[k] for k in dm)}", tThreeFluxAll=f"{len(dm)}")
+assert all(W[f"B_{g}_central", z, y][:, 0].min() > W[f"B_{g}_limited", z, y][:, 0].max() for g in ("main", "fine") for z in Zs for y in Ys), "text: lower with the limited scheme in every run"
+assert all(W["A_main_central", z, .02][:, 0].min() > W["A_main_limited", z, .02][:, 0].max() for z in Zs[:-1]) and W["A_main_central", 38, .02][:, 0].mean() < W["A_main_limited", 38, .02][:, 0].mean(), "text: upward flow, up to 30 diameters"
 (OUT / "pipe3d_values.tex").write_text("".join(f"\\newcommand{{\\{k}}}{{\\ensuremath{{{v}}}}}\n" for k, v in sorted(V.items()))); print("\n".join(f"{k}={v}" for k, v in sorted(V.items())))

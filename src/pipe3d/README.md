@@ -73,6 +73,8 @@ generator, `OUT_history.csv`, `OUT.ckpt` with `.gen` and `.pipe` (averages). Wat
 `heat_transfer.py OUT TABLE.csv` turns the averages into Nusselt number, friction factor and the radial heat flux split into turbulence, mean flow and conduction. `graetz.py` compares a laminar run with
 the exact entrance solution: Nusselt number within 0.3% for z/D > 1, friction within 0.1% (32 rings).
 
+`near_wall_flux.py TABLE.csv RESULT.csv NAME=OUT ...` gives the same split next to the hot wall for several runs, checked against the balance from the wall inward.
+
 `budget.py OUT` gives the budget of turbulent kinetic energy in the unheated pipe and compares it with the published one (turbulent transport is the remainder, not measured separately).
 
 ## Known limits

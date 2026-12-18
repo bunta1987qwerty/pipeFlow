@@ -27,6 +27,8 @@ heated_B_coarse_enthalpy_{limited,central}.csv  B on 640 x 40 x 80 cells with th
 cold_fraction_coarse.csv            fluid colder than the inlet and heat lost in the first four of these tests
 heated_A_8MPa_fine.csv              the failed case with the limited scheme on 1280 x 96 x 256 cells over 25 diameters (nx=1280 lx=50 ngen=256 nr=96 nt=256), one run from the field at t = 470, t = 520 to 600
 heated_A_8MPa_fine_central.csv      the failed case with central differences on the same grid (clipmax=10), two runs: copy 1 from a settled central field of the main grid (t = 610), t = 640 to 690; copy 2 from a limited field on this grid (t = 555), t = 595 to 635
+near_wall_flux.csv                  heat flux next to the wall in shares of the wall flux, from the averages of the runs above (src/pipe3d/near_wall_flux.py): {A,B} with and without gravity at 8.57 MPa, main or finer grid,
+                                    scheme, copy; the four limited and the central copies as in the files above
 cold_fraction.csv                   share of the volume whose enthalpy is more than 1 kJ/kg below that of the inlet, mean over the averaging time and the copies
 heated_{A,B}_8MPa.csv               the cases of Bae et al. (2005) at 8 MPa: upward flow, radius=1e-3 qw=30870 g=-9.81 (A, two copies); no gravity, radius=5e-4 qw=61740 g=0 (B, four copies);
                                     re=2681.2 table=cases/sco2/independent/co2_8MPa_480K.csv, otherwise as the heated runs below, t = 390 to 470. References: cases/sco2/independent/bae2005_dns_{A,B}.csv
