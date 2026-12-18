@@ -38,6 +38,11 @@ def collect(name, tex):   # copies every file the text uses, following \input; t
         t = todo.pop()
         for f in re.findall(r"\\(?:input|includegraphics|lstinputlisting)(?:\[[^\]]*\])?\{([^}]*)\}", t):
             src = find(name, f)
+            if src is None and f.endswith(".png"):   # instantaneous pictures, drawn from fields too large to store (src/pipe3d/viz.py); the PDF in the package has them
+                print(f"{name}: picture {f} not present (draw it with src/pipe3d/viz.py, see src/pipe3d/README.md); a placeholder is used")
+                if "--pdf" not in sys.argv: continue
+                import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
+                src = d / f; src.parent.mkdir(parents=True, exist_ok=True); fig = plt.figure(figsize=(6, 1.2)); fig.text(.5, .5, f"{f}: instantaneous picture, not stored with the code\n(draw it with src/pipe3d/viz.py; the finished paper contains it)", ha="center", va="center", fontsize=9); fig.savefig(src, dpi=150); plt.close(fig)
             if src is None: sys.exit(f"{name}: file {f} not found")
             if f in seen: continue
             seen.add(f)

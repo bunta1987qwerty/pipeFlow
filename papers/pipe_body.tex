@@ -9,18 +9,18 @@ Direct numerical simulation (DNS) of heated upward pipe flow shows how the turbu
 
 At the Reynolds numbers of experiments, predictions rest on models. Such a model, or \emph{closure}, expresses the turbulent stress and heat flux by quantities of the mean flow. Reduced models range from a two-layer description of the wall region~\cite{kimkim11} to integral relations with a mixing length, applied to cooled horizontal tubes~\cite{mao16}.
 Turbulence models with transport equations have been corrected for density variation~\cite{pecnik,otero18} and fitted with a variable turbulent Prandtl number~\cite{du20prt}.
-The closest study is that of Otero Rodriguez \emph{et al.}~\cite{otero}. They applied several such models to the experiment of Kim \emph{et al.}~\cite{kim}, found that the models disagree with it and with each other, and found the result sensitive to the turbulent Prandtl number.
+The closest study is that of Otero Rodriguez \emph{et al.}~\cite{otero}. They applied several such models to two experiments, one of them that of Kim \emph{et al.}~\cite{kim}, found that the models disagree with it and with each other, and found the result sensitive to the turbulent Prandtl number.
 
-That comparison leaves several points open. It does not show the model variants at the lowest heat flux, where the experiment does not deteriorate, so a variant that deteriorates everywhere would pass unnoticed. It reports no runs without gravity, so the part played by buoyancy in each model is inferred. The models are judged on one experiment. And it does not ask which property of a model makes deterioration possible.
+That comparison leaves several points open. For the experiment of Kim \emph{et al.}\ it does not show the model variants at the lowest heat flux, where that experiment does not deteriorate, so a variant that deteriorates everywhere would pass unnoticed there. It reports no runs without gravity, so the part played by buoyancy in each model is inferred. And it does not ask which property of a model makes deterioration possible.
+Direct simulations need no closure, but they exist only at Reynolds numbers of a few thousand and for few cases. A code that is to supply further ones must first be shown to reproduce the published simulations.
 
-This paper takes up these points, and it describes the code that was extended to do so. The code began as an integral boundary-layer program for airfoils~\cite{companion} and was extended in steps to ducts, to fluids with strongly varying properties and finally to three dimensions without a turbulence model (Sec.~\ref{sec:code}). The question is what a calculation needs before it shows deterioration, and how far the result can then be trusted.
-The first attempt uses the simplest closure, a mixing length, and fails. Three models that solve transport equations for the turbulence are then run at the same conditions, with and without gravity, and do deteriorate. To find out why, the response of the two kinds of closure to buoyancy is compared, and the explanation this suggests is tested by changing one element at a time.
-The closures are then applied without any change to a DNS and to a second experiment. No model constant is adjusted to the data. Since no closure predicts the peaks, the last attempt does without one: the DNS case is simulated directly with the three-dimensional part of the code.
+This paper takes up these points with a solver that grew out of a class project. It began as an integral boundary-layer code for airfoils, written for the final project of a course on viscous flow and described in a companion paper~\cite{companion}. It was then extended in steps: to ducts, to fluids with strongly varying properties and buoyancy, and finally to three-dimensional simulation without a turbulence model. At each step the parts that remained valid were kept and the one assumption that no longer held was replaced (Sec.~\ref{sec:method}). The paper asks two questions: what a calculation needs before it shows deterioration, and how far its result can then be trusted.
+It makes four contributions. First, it shows how far the integral methods of the airfoil carry into a duct, and what replaces them where they fail. Second, it runs a mixing length and three turbulence models with transport equations at all heat fluxes of the experiment of Kim \emph{et al.}, with and without gravity, and finds that only the transport models produce a peak there. Two tests that change one element at a time show that a mixing length deteriorates at a lower heat flux when its near-wall damping uses the local instead of the wall shear stress, which suggests, without proving it, why the transport models deteriorate. Third, it applies the same closures, without adjusting a constant, to a DNS and to a second experiment, and finds that none predicts the size of the peaks. Fourth, it gives first results of the three-dimensional solver for the DNS case: the peak appears with gravity and not without, together with a strong reduction of the turbulent shear stress near the peak, but the wall temperature still depends on the numerical scheme and on the grid.
 
-Section~\ref{sec:code} explains how the code was extended from the airfoil to the heated pipe, and Sec.~\ref{sec:ductres} gives the results for ducts with constant properties. Section~\ref{sec:method} describes the cases and the method, and Sec.~\ref{sec:const} tests it with constant properties. Sections~\ref{sec:ml} and~\ref{sec:transport} give the results with the mixing length and with the transport models. Section~\ref{sec:shear} examines the effect of buoyancy on the shear stress and the turbulence, and Sec.~\ref{sec:tests} tests the explanation. Section~\ref{sec:other} turns to the two other cases, Sec.~\ref{sec:direct} to the direct simulation, and Sec.~\ref{sec:scope} discusses what can be concluded.
-The appendices contain the methods for constant-property ducts, the verification, the model equations, the three-dimensional solver and supporting estimates.
+Section~\ref{sec:method} describes the solver and the cases, and Sec.~\ref{sec:ductres} verifies the solver with constant properties. Section~\ref{sec:closres} gives the results with closures for the heated tube, Sec.~\ref{sec:direct} those of the direct simulation, and Sec.~\ref{sec:scope} discusses what can be concluded. The appendices contain the methods for constant-property ducts, the verification, the model equations, the three-dimensional solver and supporting estimates. The paper reports work in progress: the direct simulations are preliminary, and both they and the text will be revised.
 
-\section{From the airfoil to the heated pipe}\label{sec:code}
+\section{The solver and the cases}\label{sec:method}
+\subsection{From the airfoil to the heated pipe}\label{sec:code}
 The code was not written for this problem alone. It is the extension of a program for airfoils, described in a companion paper~\cite{companion}, and still contains it. At each step the parts that remained valid were kept, and the assumption that no longer held was replaced. Table~\ref{tab:programs} lists the steps.
 
 \begin{table}[!htbp]\centering\renewcommand{\baselinestretch}{1.1}\small
@@ -39,60 +39,15 @@ The link between the airfoil and the pipe is the interaction of the boundary lay
 With this one change the integral methods of the airfoil approximate the entrance of a duct; in a pipe the curvature of the thin layers is neglected as well (Appendix~\ref{sec:ducts}).
 
 They fail where the layers from opposite walls meet, because no outer flow is left (Sec.~\ref{sec:ductres}). The second step therefore gives up the division into layer and core and marches the whole cross-section.
-The third step makes the properties functions of the enthalpy and adds buoyancy. This is the solver of Secs.~\ref{sec:method}--\ref{sec:other}.
+The third step makes the properties functions of the enthalpy and adds buoyancy. This is the solver of Sec.~\ref{sec:closres}.
 One assumption is common to all these steps: the turbulence is represented by a closure. The last step removes it, at the price of a low Reynolds number and of a calculation that takes hours on several computers instead of seconds on one (Sec.~\ref{sec:direct}).
 
-\section{First extension: ducts with constant properties}\label{sec:ductres}
-The first question is how far the methods of the airfoil carry into a duct. They are compared with the marching solver, which makes no assumption about a core. Lengths are scaled as $x^+=x/(D_hRe_{D_h})$, with $D_h$ the hydraulic diameter. The Fanning friction factor is denoted $f$; the figures show the Darcy value $4f$. Appendix~\ref{sec:ducts} gives the methods.
-
-\subsection{Laminar entrance: where the integral method ends}\label{sec:laminar}
-\begin{figure}[!htbp]\centering
-\includegraphics[width=\textwidth]{figures/stage3_laminar.pdf}
-\caption{Laminar entrance flow. Left: peak velocity. Centre: pressure drop in excess of fully developed friction. Right: developing pipe profiles from the marching solution.}
-\label{fig:laminar}
-\end{figure}
-While the layers are thin, the integral method with the coupled core follows the marching solution closely (Fig.~\ref{fig:laminar}). In the pipe, the core velocity differs by
-\n{\sThrPipeUerrHalf}\%, \n{\sThrPipeUerrOne}\% and \n{\sThrPipeUerrTwo}\% at $x^+=0.005$, 0.01 and 0.02, and the pressure drop by \n{\sThrPipePerrHalf}\%, \n{\sThrPipePerrOne}\% and \n{\sThrPipePerrTwo}\%.
-In the channel, at $x^+=0.005$, the differences are \n{\sThrChanUerrHalf}\% and \n{\sThrChanPerrHalf}\%. The method then runs into its own assumptions. It reaches the fully developed
-peak velocity at $x^+=\sThrPipeIntL$ (pipe) and \sThrChanIntL\ (channel), while the marching solution needs $\sThrPipeL$ and $\sThrChanL$ just to come within 1\% of it.
-Thwaites' one-parameter profiles describe a thin layer under a given outer flow. They cannot describe a layer that fills the duct, where the profile tends to the parabola and $\lambda_\theta$ loses its meaning.
-The pressure drop falls short for the same reason: the core accelerates too early and the method cannot carry the extra pressure drop of the merging region ($K(\infty)$).
-This is a property of the inviscid-core assumption and not only of Thwaites' closure. McComas' approximation, which also assumes an inviscid core until the layers fill the duct,
-gives $L_{hy}^+=0.026$ (tube) and 0.0059 (plates)~\cite{shah71}, close to this method's \sThrPipeIntL\ and \sThrChanIntL.
-
-\subsection{Turbulent flow}
-\begin{figure}[!htbp]\centering
-\includegraphics[width=\textwidth]{figures/stage3_turbulent.pdf}
-\caption{Turbulent pipe flow, turbulent from the inlet. Left and centre: development at $Re_D=10^5$. Right: fully developed friction factor.}
-\label{fig:turbulent}
-\end{figure}
-At $Re_D=10^5$ Head's method follows the marching solution's peak velocity within \n{\sThrHeadUerrMax}\% up to 20 diameters (largest near the inlet; \n{\sThrHeadUerrTwenty}\% at $x/D=20$), with wall shear \n{\sThrHeadCferrTen}\% to \n{\sThrHeadCferrTwenty}\% high
-(Fig.~\ref{fig:turbulent}). The marching solution comes within 1\% of its fully developed peak velocity by $x/D\approx\sThrTurbDev$, overshoots slightly
-($u_{max}/U_b=\sThrUcOvershoot$ at $x/D\approx\sThrUcOvershootX$) and settles at $\sThrTurbUcFd$. Head's method has no mechanism to stop. Its entrainment equation keeps drawing core
-fluid into a layer that already fills the pipe, so the core accelerates until $\delta=R$ at $x/D=\sThrHeadStop$ ($u_{max}/U_b=\sThrHeadUcStop$). The fully developed friction factor of the marching
-solver is within \n{\sThrTurbErrMin}\% to \n{\sThrTurbErrMax}\% of Prandtl's smooth-pipe law. The largest error is at the lowest Reynolds number, where the mixing-length model is least appropriate.
-
-\begin{figure}[!htbp]\centering
-\includegraphics[width=0.95\textwidth]{figures/stage3_dns.pdf}
-\caption{Fully developed turbulent pipe flow against DNS (Pirozzoli \emph{et al.}~\cite{pirozzoli21,pirozzoli24}). Left: mean velocity in wall units at $Re_\tau\approx500$, 1140 and 6000 (every few DNS points shown). Right: friction factor.}
-\label{fig:dns}
-\end{figure}
-Prandtl's law is itself a fit to experiments, and recent DNS falls 1.3--2.6\% below it for $Re_b\ge4.4\times10^4$ (slightly above it at lower $Re_b$)~\cite{pirozzoli21,pirozzoli24}. The fully developed state was therefore also compared with the open DNS database of
-Pirozzoli \emph{et al.}~\cite{dnsdb}, at the DNS Reynolds numbers (Fig.~\ref{fig:dns}). With the friction velocity $u_\tau=(\tau_w/\rho)^{1/2}$, the wall units are $U^+=U/u_\tau$ and $y^+=yu_\tau/\nu$, and $Re_\tau=Ru_\tau/\nu$. For $Re_b=17{,}000$ to $\sThrDnsReMax$ ($Re_\tau\approx500$--$12{,}000$) the friction factor is within
-\n{\sThrDnsFerrMin}\% to \n{\sThrDnsFerrMax}\% of the DNS and the centreline velocity within \n{\sThrDnsUcErrMin}\% to \n{\sThrDnsUcErrMax}\%. The mean profile agrees within \sThrDnsDUmax\ in $U^+$
-everywhere from $y^+=1$ to the axis, including the buffer layer, where van Driest damping sets the profile. At $Re_b=5300$ ($Re_\tau\approx180$) the friction is \n{\sThrDnsFerrLow}\% high and the centreline velocity
-\n{\sThrDnsUcErrLow}\% high: at this Reynolds number there is almost no logarithmic layer, and a mixing length calibrated for it is least suitable. For fully developed flow above
-$Re_b\approx2\times10^4$, the simple model is as accurate as Prandtl's law.
-
-The integral methods were therefore not carried further. The marching solver is the starting point for the heated pipe.
-
-\section{Cases and method}\label{sec:method}
 \subsection{Cases}
 Table~\ref{tab:cases} lists the three sources of data. The main case is the experiment of Kim \emph{et al.}~\cite{kim}: CO$_2$ at 8~MPa flows upward through a heated tube at three wall heat fluxes $q_w$. The other two were not used to choose the closures.
 All three were read from published figures. For the experiment of Kim \emph{et al.}\ the source is the reproduction by Otero Rodriguez \emph{et al.}~\cite{otero}, read to about $\pm0.5$~K; neither the uncertainty of the measurement nor the origin of the axial coordinate is given there. Repeated readings of the other two differ by at most 0.2~K for the DNS and 1.6~K for the second experiment, mostly beside its steep peaks.
 
 \begin{table}[!htbp]\centering\renewcommand{\baselinestretch}{1.1}\small
-\caption{Cases. $p$: pressure, $D$: tube diameter, $G$: mass flux, $Re_{in}=GD/\mu$ at the inlet. All are CO$_2$ in upward flow; the DNS has a second case without gravity.}
+\caption{Cases. $p$: pressure, $D$: tube diameter, $G$: mass flux, $Re_{in}=GD/\mu$ at the inlet. All are CO$_2$ in upward flow; the DNS has a second case without gravity. The marching solver is given $G$ of the DNS, the direct simulation (Sec.~\ref{sec:direct}) its $Re_{in}$, which with the present viscosity corresponds to a mass flux \tThreeGDiff\% higher.}
 \label{tab:cases}
 \begin{tabular}{lcccccc}\toprule
 Source & $p$ & $D$ & $G$ & inlet & $q_w$ & $Re_{in}$\\
@@ -103,9 +58,9 @@ Kline, in Sears~\cite{sears}, experiment & 8.34 & 8.0 & 400.7 & 14.9 & 35.4 & 37
 \end{tabular}
 \end{table}
 
-In this paper a \emph{peak} is a local maximum of the wall temperature followed by a fall of at least 1~K, for data and calculations alike. A flow is said to \emph{deteriorate} if the wall temperature has a peak or rises by more than 1~K per diameter beyond $x/D=10$, where $x$ is measured from the start of heating. These limits serve to classify the runs of this paper and are not a general criterion. By this definition the experiment of Kim \emph{et al.}\ does not deteriorate at 20~kW/m$^2$. It has two peaks at 23~kW/m$^2$ and one at 30~kW/m$^2$.
+In this paper a \emph{peak} is a local maximum of the wall temperature followed by a fall of at least 1~K, for data and calculations alike. A flow is said to \emph{deteriorate} if the wall temperature has a peak or rises by more than 1~K per diameter beyond $x/D=10$, where $x$ is measured from the start of heating. These limits serve to classify the runs of the marching solver, where peaks are sought beyond $x/D=3$; the direct simulations are judged by the peak alone. They are not a general criterion. By this definition the experiment of Kim \emph{et al.}\ does not deteriorate at 20~kW/m$^2$. It has two peaks at 23~kW/m$^2$ and one at 30~kW/m$^2$.
 
-\subsection{Fluid}
+\subsection{Fluid}\label{sec:fluid}
 \begin{figure}[!htbp]\centering
 \includegraphics{figures/properties.pdf}
 \caption{Properties of CO$_2$ at 8~MPa relative to their values at the inlet temperature of 15~$^\circ$C: specific heat $c_p$, thermal conductivity $\lambda$, density $\rho$ and viscosity $\mu$.}
@@ -141,10 +96,58 @@ The suffix $\rho$, as in MK-$\rho$, marks the variants whose diffusion terms, an
 
 The choice of closures was not blind. MK and SST were taken from Ref.~\cite{otero}, and SA was added because it was reported there to be the only one that deteriorates at 23~kW/m$^2$. Agreement with the experiment of Kim \emph{et al.}\ is therefore weak evidence, which is the reason for the tests in Sec.~\ref{sec:other}.
 
-\section{Constant-property test}\label{sec:const}
+
+\subsection{Direct simulation}\label{sec:dnsmethod}
+The equations are those of a flow at low Mach number with the properties of Sec.~\ref{sec:fluid}, and they contain no model. They are solved in time on a cylindrical grid of $1024\times64\times128$ cells in the axial, radial and circumferential directions, the numbers that He used, for a heated length of 40 diameters. The inflow comes from an unheated periodic pipe that is calculated at the same time. Appendix~\ref{sec:threed} describes the method and its checks.
+
+\section{Verification with constant properties}\label{sec:ductres}
+The first question is how far the methods of the airfoil carry into a duct. They are compared with the marching solver, which makes no assumption about a core. Lengths are scaled as $x^+=x/(D_hRe_{D_h})$, with $D_h$ the hydraulic diameter. The Fanning friction factor is denoted $f$; the figures show the Darcy value $4f$. Appendix~\ref{sec:ducts} gives the methods.
+
+\subsection{Laminar entrance: where the integral method ends}\label{sec:laminar}
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\textwidth]{figures/stage3_laminar.pdf}
+\caption{Laminar entrance flow. Left: peak velocity. Centre: pressure drop in excess of fully developed friction. Right: developing pipe profiles from the marching solution.}
+\label{fig:laminar}
+\end{figure}
+While the layers are thin, the integral method with the coupled core follows the marching solution closely (Fig.~\ref{fig:laminar}). In the pipe, the core velocity differs by
+\n{\sThrPipeUerrHalf}\%, \n{\sThrPipeUerrOne}\% and \n{\sThrPipeUerrTwo}\% at $x^+=0.005$, 0.01 and 0.02, and the pressure drop by \n{\sThrPipePerrHalf}\%, \n{\sThrPipePerrOne}\% and \n{\sThrPipePerrTwo}\%.
+In the channel, at $x^+=0.005$, the differences are \n{\sThrChanUerrHalf}\% and \n{\sThrChanPerrHalf}\%. The method then runs into its own assumptions. Its last station before the centreline velocity reaches the fully developed value, where the march stops, lies at $x^+=\sThrPipeIntL$ (pipe) and \sThrChanIntL\ (channel), while the marching solution needs $\sThrPipeL$ and $\sThrChanL$ just to come within 1\% of it.
+Thwaites' one-parameter profiles describe a thin layer under a given outer flow. They cannot describe a layer that fills the duct, where the profile tends to the parabola and $\lambda_\theta$ loses its meaning.
+In the pipe the pressure drop falls short for the same reason: the core accelerates too early and the method cannot carry the extra pressure drop of the merging region ($K(\infty)$).
+This is a property of the inviscid-core assumption and not only of Thwaites' closure. McComas' approximation, which also assumes an inviscid core until the layers fill the duct,
+gives $L_{hy}^+=0.026$ (tube) and 0.0059 (plates)~\cite{shah71}, close to this method's \sThrPipeIntL\ and \sThrChanIntL.
+
+\subsection{Turbulent flow}
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\textwidth]{figures/stage3_turbulent.pdf}
+\caption{Turbulent pipe flow, turbulent from the inlet. Left and centre: development at $Re_D=10^5$. Right: fully developed friction factor.}
+\label{fig:turbulent}
+\end{figure}
+At $Re_D=10^5$ Head's method follows the marching solution's peak velocity within \n{\sThrHeadUerrMax}\% up to 20 diameters (largest near the inlet; \n{\sThrHeadUerrTwenty}\% at $x/D=20$), with wall shear \n{\sThrHeadCferrTen}\% to \n{\sThrHeadCferrTwenty}\% high
+(Fig.~\ref{fig:turbulent}). The marching solution comes within 1\% of its fully developed peak velocity by $x/D\approx\sThrTurbDev$, overshoots slightly
+($u_{max}/U_b=\sThrUcOvershoot$ at $x/D\approx\sThrUcOvershootX$) and settles at $\sThrTurbUcFd$. Head's method has no mechanism to stop. Its entrainment equation keeps drawing core
+fluid into a layer that already fills the pipe, so the core accelerates until $\delta=R$ at $x/D=\sThrHeadStop$ ($u_{max}/U_b=\sThrHeadUcStop$). The fully developed friction factor of the marching
+solver is within \n{\sThrTurbErrMin}\% to \n{\sThrTurbErrMax}\% of Prandtl's smooth-pipe law. The largest error is at the lowest Reynolds number, where the mixing-length model is least appropriate.
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=0.95\textwidth]{figures/stage3_dns.pdf}
+\caption{Fully developed turbulent pipe flow against DNS (Pirozzoli \emph{et al.}~\cite{pirozzoli21,pirozzoli24}). Left: mean velocity in wall units at $Re_\tau\approx500$, 1140 and 6000 (every few DNS points shown). Right: friction factor.}
+\label{fig:dns}
+\end{figure}
+Prandtl's law is itself a fit to experiments, and recent DNS falls 1.3--2.6\% below it for $Re_b\ge4.4\times10^4$ (slightly above it at lower $Re_b$)~\cite{pirozzoli21,pirozzoli24}. The fully developed state was therefore also compared with the open DNS database of
+Pirozzoli \emph{et al.}~\cite{dnsdb}, at the DNS Reynolds numbers (Fig.~\ref{fig:dns}). With the friction velocity $u_\tau=(\tau_w/\rho)^{1/2}$, the wall units are $U^+=U/u_\tau$ and $y^+=yu_\tau/\nu$, and $Re_\tau=Ru_\tau/\nu$. For $Re_b=17{,}000$ to $\sThrDnsReMax$ ($Re_\tau\approx500$--$12{,}000$) the friction factor is within
+\n{\sThrDnsFerrMin}\% to \n{\sThrDnsFerrMax}\% of the DNS and the centreline velocity within \n{\sThrDnsUcErrMin}\% to \n{\sThrDnsUcErrMax}\%. The mean profile agrees within \sThrDnsDUmax\ in $U^+$
+everywhere from $y^+=1$ to the axis, including the buffer layer, where van Driest damping sets the profile. At $Re_b=5300$ ($Re_\tau\approx180$) the friction is \n{\sThrDnsFerrLow}\% high and the centreline velocity
+\n{\sThrDnsUcErrLow}\% high: at this Reynolds number there is almost no logarithmic layer, and a mixing length calibrated for it is least suitable. For fully developed flow above
+$Re_b\approx2\times10^4$, the simple model is as accurate as Prandtl's law.
+
+The integral methods were therefore not carried further. The marching solver is the starting point for the heated pipe.
+
+
+\subsection{The closures with constant properties}\label{sec:const}
 \begin{figure}[!htbp]\centering
 \includegraphics{figures/constant_property.pdf}
-\caption{Fully developed pipe flow with constant properties: error of the calculated friction factor and Nusselt number relative to DNS~\cite{pirozzoli21,pirozzoli24,pirozzoli22}, with $Pr_t=0.9$. Shaded: range of the bulk Reynolds number and of the Prandtl number in the experiment of Kim \emph{et al.}}
+\caption{Fully developed pipe flow with constant properties: error of the calculated friction factor and Nusselt number relative to DNS~\cite{pirozzoli21,pirozzoli24,pirozzoli22}, with $Pr_t=0.9$. Shaded: range of the bulk Reynolds number and of the local Prandtl number across the section in the experiment of Kim \emph{et al.}}
 \label{fig:constant}
 \end{figure}
 Before the closures are judged on a difficult flow, they should be shown to work on a simple one. Figure~\ref{fig:constant} compares them with DNS of fully developed pipe flow with uniform heat flux.
@@ -153,7 +156,9 @@ The simplest closure is the most accurate here. The errors of the next sections,
 
 At $Re_b=5300$ all closures but SA overpredict the friction by \n{\sFourFrMkLow}\% to \n{\sFourFrSstLow}\%, and the Nusselt number is up to \n{\sFourNuSstLowReMax}\% too high. This matters for the DNS of He, which has that Reynolds number (Sec.~\ref{sec:other}).
 
-\section{Results with the mixing length}\label{sec:ml}
+
+\section{Heated tube: results with closures}\label{sec:closres}
+\subsection{The mixing length}\label{sec:ml}
 \begin{figure}[!htbp]\centering
 \includegraphics{figures/wall_temperature.pdf}
 \caption{Wall temperature along the heated tube of Kim \emph{et al.}\ in upward flow (top) and in the same calculations without gravity (bottom), with $Pr_t=0.9$. Circles: experiment, always upward, read from Ref.~\cite{otero} to about $\pm0.5$~K. Horizontal line: $T_{pc}$. Without gravity no closure deteriorates.}
@@ -167,7 +172,7 @@ The size of the failure can be stated without a turbulence model. The energy bal
 Gravity does not help the mixing length. It lowers the calculated wall temperature and so increases the error. Buoyancy accelerates the light fluid near the wall, which raises the calculated wall shear stress at 30~kW/m$^2$ by \sFourTauWallRiseThirty\% at $x/D=30$. The damping then weakens and the mixing near the wall increases.
 Variable properties, buoyancy and this mixing length are therefore not enough at the conditions of the experiment. The natural next step is a closure that calculates the turbulence itself.
 
-\section{Results with the transport models}\label{sec:transport}
+\subsection{Transport models}\label{sec:transport}
 \begin{table}[!htbp]\centering\renewcommand{\baselinestretch}{1.1}\small\setlength{\tabcolsep}{3.5pt}
 \caption{Wall temperature against the experiment of Kim \emph{et al.}\ in upward flow: root-mean-square (RMS) error in K, and peaks in $^\circ$C at $x/D$ (the two hottest). ``Rise'': deterioration without a peak. $G_k$: with buoyancy production. Further variants and the runs without gravity are in Table~\ref{tab:more}.}
 \label{tab:closures}
@@ -178,33 +183,33 @@ Closure & $Pr_t$ & RMS & peaks & RMS & peaks & RMS & peaks\\\midrule
 \end{tabular}
 \end{table}
 
-\subsection{The effect of gravity}
+\subsubsection{The effect of gravity}
 At 30~kW/m$^2$ every transport model shows a peak in upward flow [Fig.~\ref{fig:tw}(c) and Table~\ref{tab:closures}]. Without gravity none shows a peak or a steep rise, at any of the three heat fluxes [Fig.~\ref{fig:tw}(d)--(f)]. The two sets of runs differ only in $g_x$, so in these models deterioration is an effect of buoyancy. The DNS of He~\cite{he21} shows the same in a smaller tube: the wall temperature has a peak with gravity and rises steadily without it.
 At a higher heat flux the separation is less strict. At 50~kW/m$^2$ without gravity, MK-$\rho$ and SA-$\rho$ show shallow peaks, with falls of \tFallMkForced\ and \tFallSaForced~K, against more than 20~K with gravity.
 The peaks appear without the production term $G_k$: the indirect effect of buoyancy, through the mean velocity, is enough.
 
 The outcome also depends on the details of the model. The peak of SST-$\rho$ is weak, \tSstRhoT~$^\circ$C against \sFourDataPeakThirty~$^\circ$C measured, and is followed by a fall of only \tSstRhoFall~K. Without its density correction, MK has its peak at $x/D=\sFourTrPeakZMk$ instead of \sFourTrPeakZMkrho.
 
-\subsection{The onset and the turbulent Prandtl number}
+\subsubsection{The onset and the turbulent Prandtl number}
 The case at 20~kW/m$^2$, which does not deteriorate in the experiment, separates the variants best. MK-$\rho$ with $Pr_t=0.9$ follows it with an RMS error of \sFourTrRmsTwentyMkrho~K. With $Pr_t=1$, with any of the three algebraic forms, or with $G_k$, it deteriorates there too, and the error rises to 10--14~K. A change of 11\% in a parameter that is known no better than that decides whether this model deteriorates.
 SST is less sensitive: none of its variants deteriorates at 20~kW/m$^2$.
 
-\subsection{The size of the peak}
+\subsubsection{The size of the peak}
 At 30~kW/m$^2$ MK-$\rho$ has its peak at the measured position but \sFourTrPeakMkrho~$^\circ$C hot, \tMkExcess~K too high. The agreement in position is fortuitous: a heat flux 5\% lower or higher moves this peak to $x/D=\sFourSensMinusZMkrho$ or \sFourSensPlusZMkrho.
 SST with $Pr_t=0.9$ is close to the measured height, \sFourTrPeakSst~$^\circ$C, but 11 diameters downstream. With $Pr_t=1$ its position is close and the height, \sFourTrPeakSstprtone~$^\circ$C, is far too large. SA-$\rho$ has its peak at $x/D=\sFourTrPeakZSarho$, well upstream.
-Downstream of the peaks the models part company as well [Fig.~\ref{fig:tw}(c)]: at the end of the tube they range from \sFourTwEndSst\ to \sFourTwEndMkrho~$^\circ$C, against \sFourTwEndData~$^\circ$C measured.
+Downstream of the peaks the models part company as well [Fig.~\ref{fig:tw}(c)]: at the end of the tube the three models shown there range from \sFourTwEndSst\ to \sFourTwEndMkrho~$^\circ$C, against \sFourTwEndData~$^\circ$C measured.
 
-\subsection{The RMS error as a measure}
+\subsubsection{The RMS error as a measure}
 SA and SA-$\rho$ show the measured pattern, no peak at 20 and two peaks at 23~kW/m$^2$. SA-$\rho$ also halves the RMS error of the mixing length at 23~kW/m$^2$, from \sFourTrRmsTwentyThreeMl\ to \sFourTrRmsTwentyThreeSarho~K. Most of that gain is not due to the peaks, however. Without gravity, where it has none, the same model already reaches \sFourTrRmsTwentyThreeSarhoFo~K, because it is warmer than the mixing length everywhere. At 30~kW/m$^2$ it is as good without gravity (\sFourTrRmsThirtySarhoFo~K) as with it (\sFourTrRmsThirtySarho~K). A constant wall temperature equal to the mean of the data would have an error of \tConstRms~K there, less than any closure. In the cases that deteriorate the RMS error therefore says little, and the peaks are compared instead.
 
-\subsection{Comparison with the earlier study, and numerical error}
+\subsubsection{Comparison with the earlier study, and numerical error}
 These results agree in kind with those of Otero Rodriguez \emph{et al.}~\cite{otero}: SST does not deteriorate at 23~kW/m$^2$, SA does, and the outcome is sensitive to $Pr_t$. There are two differences. Here MK-$\rho$ deteriorates at 23~kW/m$^2$, and the SST peak at 30~kW/m$^2$ lies downstream of the measured one, not upstream. The calculations differ in the solver (theirs is elliptic), the inlet and the property tables, and which of these is responsible was not established.
 
-Refining the radial grid from 250 to 400 cells changes the MK-$\rho$ peak at 30~kW/m$^2$ by \sFourMkGrid~K and the SA-$\rho$ wall temperature by at most \tSaGrid~K. The SST peak with $Pr_t=0.9$ converges slowly: it is \tSstCells~$^\circ$C with 250, 400, 600 and 900 cells. With 2000 cells it is \tSstFine~$^\circ$C, so the 600-cell value used here is at least \tSstOver~K too high, and its agreement with the measured height carries no weight. With $G_k$ the SST peak falls in the same way, from \tSstGk\ to \tSstGkFine~$^\circ$C with 2000 cells. This does not affect the conclusions, which rest on differences of 10~K and more.
+Refining the radial grid from 250 to 400 cells changes the MK-$\rho$ peak at 30~kW/m$^2$ by \sFourMkGrid~K and the SA-$\rho$ wall temperature by at most \tSaGrid~K. The SST peak with $Pr_t=0.9$ converges slowly: it is \tSstCells~$^\circ$C with 250, 400, 600 and 900 cells. With 2000 cells it is \tSstFine~$^\circ$C, so the 600-cell value used here is \tSstOver~K above the 2000-cell value, and its agreement with the measured height carries no weight. With $G_k$ the SST peak falls in the same way, from \tSstGk\ to \tSstGkFine~$^\circ$C with 2000 cells. This does not affect the conclusions, which rest on differences of 10~K and more.
 Conduction along the tube wall, which is neglected, would lower the calculated peaks by \sFourWallDropSarho\ to \sFourWallDropMkrho~K for a 2~mm steel wall (Appendix~\ref{sec:estimates}), so it does not explain the overshoot.
 
-\section{Effect of buoyancy on the shear stress and the turbulence}\label{sec:shear}
-\subsection{The mean shear stress}
+\subsection{Effect of buoyancy on the shear stress and the turbulence}\label{sec:shear}
+\subsubsection{The mean shear stress}
 \begin{figure}[!htbp]\centering
 \includegraphics{figures/mixing_length_profiles.pdf}
 \caption{Mixing-length runs at 30~kW/m$^2$ and $x/D=100$: velocity relative to its inlet mean, shear stress, and eddy viscosity relative to the inlet viscosity. Dotted: Eq.~(\ref{eq:shear}) evaluated with the calculated density and wall shear stress.}
@@ -222,7 +227,7 @@ Without gravity the stress is linear in $r$. In heated upward flow the core is d
 In physical terms, the pressure gradient carries the weight of the mean column. The light fluid near the wall weighs less and is driven upward, the dense core is held back, and the velocity maximum moves from the axis to the wall region, the M-shaped profile of Fig.~\ref{fig:profiles}(a).
 In the mixing-length runs Eq.~(\ref{eq:shear}) matches the calculated stress at $x/D=100$ within 1\% of $\tau_w$ [Fig.~\ref{fig:profiles}(b)]. At $x/D=30$ it holds near the wall but is off by up to \sFourShearRelErrThirty~$\tau_w$ in the core, where the flow is still rearranging and inertia matters. In the transport-model runs the error in the core near the peaks is larger, about half of $\tau_w$.
 
-\subsection{The response of the closures}
+\subsubsection{The response of the closures}
 \begin{figure}[!htbp]\centering
 \includegraphics{figures/gravity_response.pdf}
 \caption{Response to gravity near the wall at 30~kW/m$^2$: shear stress (top) and turbulence energy $k$ (bottom) in upward flow divided by their values in the run without gravity, at the same distance from the wall. The mixing length has no $k$.}
@@ -237,9 +242,9 @@ The transport models respond in the opposite direction. At $x/D=30$ and $y/R=0.0
 
 Further downstream, the two models differ. At $x/D=100$ both quantities are still low in MK-$\rho$ (\pTauMkTwoHundred\% and \pKMkTwoHundred\% at $y/R=0.02$), and its wall temperature stays high. In SST, $k$ has returned to its value without gravity or above it for $y/R\lesssim0.01$ but not further out, and its wall temperature has fallen back.
 The comparison suggests an explanation. By Eq.~(\ref{eq:shear}), buoyancy lowers the stress in the buffer layer, where turbulence is produced, relative to the stress at the wall. The transport models react to the local stress. The mixing length reacts to the wall stress, through its damping, and so misses the reduction.
-An alternative explanation is the memory in the turbulence equations: the transport models carry turbulence downstream, so a flow that has lost its turbulence recovers slowly. The closures differ in both respects, and a comparison of complete models cannot tell them apart. The next section separates the two.
+An alternative explanation is the memory in the turbulence equations: the transport models carry turbulence downstream, so a flow that has lost its turbulence recovers slowly. The closures differ in both respects, and a comparison of complete models cannot tell them apart. Section~\ref{sec:tests} separates the two.
 
-\subsection{Buoyancy and acceleration}
+\subsubsection{Buoyancy and acceleration}
 The other mechanism named in the literature is the acceleration of the flow as it expands. Its parameter follows from the energy balance (Appendix~\ref{sec:estimates}),
 \begin{equation}
 K_v=\frac{\nu_b}{V_b^2}\frac{dV_b}{dx}=\frac{4}{Re_b}\,\frac{q_w\beta_b}{Gc_{p,b}},\label{eq:kv}
@@ -248,7 +253,7 @@ with $V_b$ the bulk velocity, $\beta$ the thermal expansion coefficient and the 
 Jackson's buoyancy parameter $Bo^*$~\cite{jackson89}, by contrast, reaches \sFourBoMaxTwenty, \sFourBoMaxTwentyThree\ and $\sFourBoMaxThirty\times10^{-7}$ at 20, 23 and 30~kW/m$^2$, where significant deterioration is expected above $8\times10^{-7}$~\cite{mceligot20}.
 Both criteria come from heated gas flows. They agree with the runs and with He's two cases, in which the peak appears only with gravity. But $Bo^*$ exceeds its threshold at 20~kW/m$^2$ too, where nothing happens, so it does not predict the onset.
 
-\section{Two tests of the explanation}\label{sec:tests}
+\subsection{Two tests of the explanation}\label{sec:tests}
 \begin{figure}[!htbp]\centering
 \includegraphics{figures/tests.pdf}
 \caption{Two tests in the tube of Kim \emph{et al.} (a) SA-$\rho$ in upward flow with the convection of its turbulence variable (solid) and without it (dashed), at 23 and 30~kW/m$^2$. (b) Mixing length at 40~kW/m$^2$, damped on the wall shear stress (dashed) and on the local shear stress (solid), with gravity (thick) and without it (thin). There are no measurements at 40~kW/m$^2$.}
@@ -268,7 +273,7 @@ Together the tests support the first explanation. A closure can deteriorate with
 It is not strictly necessary. At 50~kW/m$^2$ the original mixing length also shows a small peak, with a fall of \tWallFifty~K against \tLocFifty~K with the local damping. The response to the local stress lowers the heat flux at which deterioration begins and makes it stronger.
 The tests concern these closures. They do not prove that the experiment follows the same path, since no turbulence was measured there, but the path is the one usually proposed for mixed convection~\cite{jackson89}. Table~\ref{tab:tests} in Appendix~\ref{sec:models} lists all the runs.
 
-\section{The same closures on two other cases}\label{sec:other}
+\subsection{The same closures on two other cases}\label{sec:other}
 \begin{figure}[!htbp]\centering
 \includegraphics{figures/other_cases.pdf}
 \caption{Wall temperature in the two cases that were not used to choose the closures, upward flow, $Pr_t=0.9$. Circles: DNS of He~\cite{he21} (read to about $\pm0.2$~K) and the experiment of Kline as plotted by Sears~\cite{sears} (within about 1.6~K beside the peaks).}
@@ -291,11 +296,10 @@ The RMS error ranks the closures differently in each case. SA-$\rho$ is among th
 The DNS case needs a reservation. At its Reynolds number most of the closures already overpredict the heat transfer at constant properties (Sec.~\ref{sec:const}). That error alone would make the calculated wall too cold, so it does not explain the overpredicted peaks, but it limits what this case says about Reynolds numbers near $3\times10^4$.
 One weakness common to all runs can be named. In the DNS the turbulent Prandtl number near the wall falls below 0.7 from $x/D\approx12$~\cite{he21}, whereas the calculations use 0.9 everywhere. How much of the error this causes was not determined.
 
-\section{The DNS case without a closure}\label{sec:direct}
+\section{Direct simulation of the heated pipe}\label{sec:direct}
 No closure predicts the peak of the DNS case. The closures need not be the only reason. The properties, the boundary conditions or the published data could contribute as well, and this cannot be decided with calculations that all contain a closure. The case was therefore also simulated directly, with the three-dimensional part of the code.
 
-The equations are those of a flow at low Mach number with the properties of Sec.~\ref{sec:method}, and they contain no model. They are solved in time on a cylindrical grid of $1024\times64\times128$ cells in the axial, radial and circumferential directions, the numbers that He used, for a heated length of 40 diameters. The inflow comes from an unheated periodic pipe that is calculated at the same time. Appendix~\ref{sec:threed} describes the method and its checks.
-The criteria for agreement with He's results were written down before the averages were looked at: a wall temperature within about 3~K (RMS), and a peak with gravity, but none without it, at the right place.
+The main criteria for agreement with He's results on this grid were written down before the averages were looked at: a wall temperature within about 3~K (RMS), and a peak with gravity, but none without it, at the right place.
 
 \begin{figure}[!htbp]\centering
 \includegraphics{figures/direct_simulation.pdf}
@@ -303,6 +307,7 @@ The criteria for agreement with He's results were written down before the averag
 \label{fig:direct}
 \end{figure}
 
+\subsection{Unheated pipe and wall temperature}\label{sec:dnsval}
 \emph{Unheated pipe.} Figure~\ref{fig:direct}(a,\,b) compares the turbulence of the unheated pipe with published DNS. On a grid 1.5 times finer in each direction the mean velocity differs by at most \tThreeUFine\% for $y^+>1$ and the maxima of the three fluctuations by less than 2\%. The friction factor differs by \tThreeFFine\%, with a standard error of \tThreeFsFine\% from five successive averages, after the published value has been scaled to the present Reynolds number with $Re^{-1/4}$. On the grid of the heated runs the mean velocity is within \tThreeUBase\%, the maxima again within 2\%, and the friction factor differs by \tThreeFBase\%.
 
 \emph{Heated pipe, upward flow.} The wall temperature agrees with He's within \tThreeRmsUp~K (RMS over the points read from the publication, $x/D=1$ to 38; the present result is averaged over one diameter in $x$). The largest difference is \tThreeErrMaxUp~K. The peak is \tThreePeak~$^\circ$C at $x/D=\tThreePeakAt$, against \tThreePeakHe~$^\circ$C at \tThreePeakAtHe, and the temperature then falls by \tThreeDrop~K, against \tThreeDropHe~K. The deterioration and the recovery thus appear with the same properties and the same wall condition as in the marching solver.
@@ -311,13 +316,36 @@ The criteria for agreement with He's results were written down before the averag
 Averages over successive tenths of the averaging time show no trend, the standard deviation of the four copies is \tThreeScatterNo~K on average along the pipe (their largest range at one point is \tThreeRangeNo~K), and the enthalpy gained agrees with the heat added within \tThreeHeatNo\% for $x/D=1$ to 38.
 Neither number measures the error of the grid or of the scheme. The case is defined in the same way, the properties agree with the NIST tables, and He's grid has the same number of cells and nearly the same spacing in wall units. What differs is the advection of the enthalpy: He's solver is described as using central differences, with no exception named for the enthalpy~\cite{he21}; the present solver limits the enthalpy at the cell faces (Appendix~\ref{sec:threed}).
 
+\subsection{Structure of the heated flow}\label{sec:dnsflow}
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\textwidth]{figures/direct_wall_map.png}
+\caption{Instantaneous flow next to the wall at the end of one run of each case of the DNS (main grid, limited scheme), unrolled over the circumference: axial velocity at $0.084R$ from the wall (top two; the panels give the nominal $0.083R$) and temperature in the cells next to the wall (bottom two), in upward flow (A) and without gravity (B). The flow is from left to right, and the heating starts at $x=0$; the axial coordinate is labelled $z$ in the panels. $U$: inlet bulk velocity.}
+\label{fig:wallmap}
+\end{figure}
+\begin{figure}[!htbp]\centering
+\includegraphics[width=0.49\textwidth]{figures/direct_vortices_A.png}\hfill\includegraphics[width=0.49\textwidth]{figures/direct_vortices_B.png}
+\caption{Vortices at the same two instants between $x/D=14$ and 26, shown as surfaces of the $Q$ criterion at the value that fills 5\% of the volume of the whole pipe in each run, coloured by the axial velocity. Left: upward flow; right: without gravity. The flow is away from the viewer.}
+\label{fig:vortices}
+\end{figure}
+\begin{figure}[!htbp]\centering
+\includegraphics{figures/direct_profiles.pdf}
+\caption{Mean profiles of the DNS case at five sections (main grid, limited scheme; means over one diameter along the pipe and over four copies): (a,\,b) axial velocity, (c,\,d) Favre-averaged turbulent shear stress, positive when it carries axial momentum towards the wall, with the range of the copies shaded. Left: upward flow; right: without gravity. $U_b$: inlet bulk velocity.}
+\label{fig:dnsprofiles}
+\end{figure}
+Figures~\ref{fig:wallmap} and~\ref{fig:vortices} show the flow at one instant at the end of one run of each case, and Fig.~\ref{fig:dnsprofiles} the mean profiles of all four runs.
+Without gravity the streaks of the velocity near the wall persist over the whole heated length, and the temperature next to the wall forms streaks of its own that become hotter along the pipe. In upward flow the streaks fade between $x/D\approx10$ and 20, the fluid near the wall becomes faster than the rest, and at the thresholds shown fewer vortex surfaces are visible in the middle part of the pipe than without gravity.
+The mean profiles show the same change. Without gravity the velocity keeps its maximum on the axis, and the peak of the turbulent shear stress falls along the pipe to \tThreeProfShearB\% of its value at $x/D=2$. In upward flow buoyancy accelerates the light fluid near the wall. From $x/D=\tThreeProfOff$ on, the velocity has its maximum away from the axis, at $r/R=\tThreeProfUmax$ at $x/D=38$, and at $x/D=20$ the magnitude of the turbulent shear stress is nowhere more than about \tThreeProfShearTw\% of the maximum without gravity. This section lies near the peak of the wall temperature, at $x/D=\tThreePeakAt$. There the stress is already slightly negative over the inner part of the pipe, where the velocity increases towards the wall, and has a small positive maximum next to the wall. Both grow further downstream, where the wall temperature falls again. This is a suppression and recovery of the turbulent transport of momentum, as described for this flow in the Introduction, and it is what the closures of Sec.~\ref{sec:closres} have to represent.
+The pictures are single instants, and the profiles come from the main grid with the limited scheme, whose wall temperature depends on the scheme and the grid (Sec.~\ref{sec:dnsnum}). They show the mechanism, not accurate values.
+
+\subsection{Numerical scheme and grid}\label{sec:dnsnum}
+
 \begin{figure}[!htbp]\centering
 \includegraphics{figures/direct_schemes.pdf}
 \caption{Wall temperature of the DNS case with three schemes for the advection of the enthalpy, limited (Koren), MP5 and central, on the grid of Fig.~\ref{fig:direct}(c) (solid) and on a grid 1.6 times coarser in each direction (dashed). Dotted, in (b), on a grid 1.5 times finer: central differences, mean of two runs with different starts and their range (shaded), and the limited scheme, one run. Circles: He~\cite{he21}.}
 \label{fig:schemes}
 \end{figure}
 
-\emph{A test of the scheme.} The heated runs were therefore continued with central differences for the enthalpy, and both schemes were also run on a grid 1.6 times coarser in each direction (Fig.~\ref{fig:schemes}). With central differences the result moves closer to He's in the case without gravity, to \tThreeRmsCenNo~K in the RMS, but now lies below it, and away from it in upward flow, to \tThreeRmsCenUp~K. At single points the two schemes differ by up to \tThreeGapBaseNo~K without gravity and \tThreeGapBaseUp~K with it.
+\emph{A test of the scheme.} To find the cause of the hot wall without gravity (Sec.~\ref{sec:dnsval}), the heated runs were continued with central differences for the enthalpy, and both schemes were also run on a grid 1.6 times coarser in each direction (Fig.~\ref{fig:schemes}). With central differences the result moves closer to He's in the case without gravity, to \tThreeRmsCenNo~K in the RMS, but now lies below it, and away from it in upward flow, to \tThreeRmsCenUp~K. At single points the two schemes differ by up to \tThreeGapBaseNo~K without gravity and \tThreeGapBaseUp~K with it.
 The central scheme is not the better one for being closer. It produces fluid with less enthalpy than at the inlet, which is impossible here, where heat only enters, through the wall: in these runs \tThreeColdLow\ to \tThreeColdHigh\% of the volume has an enthalpy more than 1~kJ/kg (about 0.3~K) below that of the inlet.  Without gravity both schemes give a hotter wall beyond $x/D=5$ on the main grid than on the coarser one, by up to \tThreeGridLimNo~K (limited) and \tThreeGridCenNo~K (central), so this refinement does not bring the limited result closer to He's. The difference between the two schemes shrinks only a little, from \tThreeMeanGapCoarse\ to \tThreeMeanGapBase~K on average over $x/D=5$ to 38, and not at all near the outlet. In upward flow the limited result changes by about \tThreeGridLimUp~K.
 
 \emph{A finer grid.} Since the wall was still getting hotter with refinement, the agreement of central differences with He could itself be an effect of the grid. The case without gravity was therefore repeated with central differences on a grid 1.5 times finer in each direction, once from a cold start, the central field of the main grid, and once from a hot start, a field of the limited scheme. The criterion, fixed before the runs, was that both be hotter than on the main grid by at least 2~K on average over $x/D=20$ to 38.
@@ -328,7 +356,7 @@ The limited scheme was then run on the same grid, once. Its wall also becomes ho
 
 A limited scheme may have the opposite weakness: it smooths the small scales of the enthalpy, and if that reduced the turbulent transport, the wall would be hotter. The runs were therefore repeated with a third scheme, MP5~\cite{suresh}, which is of fifth order where the enthalpy is smooth and limits mainly near fronts. The wall stays hot. On the main grid the two limited schemes differ by at most \tThreeGapMpBaseNo~K without gravity and \tThreeGapMpBaseUp~K with it. MP5 is within \tThreeRmsMpUp~K RMS of He in upward flow and \tThreeRmsMpNo~K away without gravity, and there it also gives a hotter wall on the main grid than on the coarser one. The two limited schemes thus give similar results, and without gravity both stay hotter than He. This does not exclude an error that both have in common, since both limit near fronts and they are identical next to the wall. Of the three, only central differences give a colder one, and only on the main grid and the coarser one.
 
-\emph{A second reference.} One published simulation is a narrow basis for a judgement. The same solver, with the limited scheme and the same grid, was therefore run for two cases of Bae \emph{et al.}~\cite{bae05} at 8~MPa, one without gravity and one with upward flow, which Nguyen \emph{et al.}~\cite{nguyen22} have repeated with a spectral-element code. The criteria were again fixed before the runs: an RMS difference of at most 10\% of the mean wall-temperature rise, and the height and the place of the peak.
+\emph{A second reference.} One published simulation is a narrow basis for a judgement. The same solver, with the limited scheme and the same grid, was therefore run for two cases of Bae \emph{et al.}~\cite{bae05} at 8~MPa and an inlet temperature of 28~$^\circ$C: one without gravity in a tube of 1~mm with $q_w=61.74$~kW/m$^2$, and one in upward flow in a tube of 2~mm with $q_w=30.87$~kW/m$^2$. Nguyen \emph{et al.}~\cite{nguyen22} have repeated both with a spectral-element code. The criteria were again fixed before the runs, for $x/D=1$ to 29: an RMS difference of at most 10\% of the mean wall-temperature rise and, in upward flow, a peak whose height is within 10\% of the rise at the reference peak and whose place is within 4 diameters.
 
 \begin{figure}[!htbp]\centering
 \includegraphics{figures/direct_second.pdf}
@@ -338,7 +366,7 @@ A limited scheme may have the opposite weakness: it smooths the small scales of 
 
 Without gravity the criterion is met (Fig.~\ref{fig:second}b), but for the first reference only just: the RMS difference is \tThreeNoEightLimBae~K from Bae \emph{et al.}\ with a limit of \tThreeNoEightLimitBae~K, and \tThreeNekRmsNo~K from Nguyen \emph{et al.}\ with a limit of \tThreeNekLimNo~K. In upward flow it is not met (Fig.~\ref{fig:second}a). The peak is there, and the fall after it, \tThreeEightDrop~K, is close to theirs (\tThreeBaeDrop\ and \tThreeNekDrop~K), but it reaches \tThreeEightPeak~$^\circ$C at $x/D=\tThreeEightPeakAt$ where both references have \tThreeBaePeak~$^\circ$C, at $x/D=\tThreeBaePeakAt$ and \tThreeNekPeakAt. The RMS differences are \tThreeBaeRmsUp\ and \tThreeNekRmsUp~K.
 
-After this failure a third simulation of the same two cases was added, that of Nemati~\cite{nemati16}, on a grid about twice as fine in each direction. In upward flow it has its peak at $x/D=\tThreeNemPeakAt$ and \tThreeNemPeak~$^\circ$C, with a fall of only \tThreeNemDrop~K after it. The three published simulations thus differ from one another by RMS \tThreeRefLowUp\ to \tThreeRefHighUp~K, and none of them would meet the criterion against another. The present place of the peak lies inside their range. Its height does not: it is \tThreeEightAboveLow\ to \tThreeEightAboveHigh~K above all three, and the difference from Nemati is \tThreeNemRmsUp~K RMS. Without gravity that difference is \tThreeNemRmsNo~K, again with the present wall hotter. What fails is therefore mainly the level of the wall temperature, which is too high.
+After this failure a third simulation of nominally the same two cases was added, that of Nemati~\cite{nemati16}, on a grid about twice as fine in each direction. In upward flow it has its peak at $x/D=\tThreeNemPeakAt$ and \tThreeNemPeak~$^\circ$C, with a fall of only \tThreeNemDrop~K after it. The three published simulations thus differ from one another by RMS \tThreeRefLowUp\ to \tThreeRefHighUp~K, and none of them would meet the criterion against another. The present place of the peak lies inside their range. Its height does not: it is \tThreeEightAboveLow\ to \tThreeEightAboveHigh~K above all three, and the difference from Nemati is \tThreeNemRmsUp~K RMS. Without gravity that difference is \tThreeNemRmsNo~K, again with the present wall hotter. What fails is therefore mainly the level of the wall temperature, which is too high.
 
 The failed case was then run with the other two schemes (Fig.~\ref{fig:second}a). MP5 lowers the peak only from \tThreeEightLimPeak\ to \tThreeEightMpPeak~$^\circ$C. Central differences lower it to \tThreeEightCenPeak~$^\circ$C, against \tThreeEightRefLow\ to \tThreeEightRefHigh~$^\circ$C in the three references. The RMS difference is then \tThreeEightCenRmsBae~K from Bae \emph{et al.}, \tThreeEightCenRmsNek~K from Nguyen \emph{et al.}\ and \tThreeEightCenRmsNem~K from Nemati, and the criterion is met for the last two, barely for the first of them. The peaks of these runs thus differ by \tThreeEightCenLower~K between the limited scheme and central differences, which is most of the excess. It is still not a validation: in the DNS case without gravity the result of this scheme on this grid was not converged, \tThreeColdEight\% of the volume is again colder than the inlet by more than 1~kJ/kg, and the limiter cannot be the whole explanation, because Nemati uses the same one for the enthalpy~\cite{nemati16}, on the finer grid, and obtains the cooler wall.
 
@@ -356,15 +384,17 @@ The last test prevents the cold fluid almost entirely. A fourth scheme takes the
 
 If both schemes tend to the same solution, the difference between them should shrink as the enthalpy is better resolved. This was tested by giving the enthalpy its own grid. On the coarser grid the enthalpy, with the properties that follow from it, was placed on cells half as long and half as wide, while the velocity and the pressure kept their grid (Appendix~\ref{sec:threed}). The wall then becomes \tThreeHgLim~K cooler with the limited scheme and \tThreeHgCen~K hotter with central differences, and the difference falls from \tThreeWhyGap\ to \tThreeHgGap~K on average over $x/D=5$ to 38. Refining the whole grid 1.6 times, which gives the enthalpy nearly the same cells, had reduced it only to \tThreeHgFull~K. An enthalpy grid finer than that of the flow may be needed because the Prandtl number, about 3 at the inlet, reaches \tThreePrMax\ near the pseudocritical temperature, so that the smallest scales of the enthalpy can be expected to be smaller than those of the velocity. The test does not prove this, since the method also changes the mass flux that carries the enthalpy and the properties that the flow receives. Nor is the wall temperature shown to be independent of the grid: with central differences the wall is \tThreeHgFine~K hotter when the whole grid is fine.
 
-The averages show how differently the two schemes carry the heat next to the wall. At five sections and four distances from the wall the heat flux was split into the parts carried by the turbulent fluctuations, by the mean radial flow and by conduction (Appendix~\ref{sec:threed}). Without gravity on the main grid, at $x/D=30$ and $0.02R$ from the wall, turbulence carries \tThreeFluxMTurLim\% of the wall heat flux with the limited scheme and \tThreeFluxMTurCen\% with central differences, and conduction \tThreeFluxMConLim\ and \tThreeFluxMConCen\%. The turbulent share is lower with the limited scheme in every run at all of these positions, which lie between $x/D=5$ and 38 and between 0.01 and $0.05R$ from the wall. On the finer grid the two shares are \tThreeFluxFTurLim\ and \tThreeFluxFTurCen\%, and the difference between the schemes is smaller than on the main grid at \tThreeFluxSmaller\ of the \tThreeFluxAll\ positions. In upward flow at 8.57~MPa the turbulent share at $0.02R$ is also lower with the limited scheme up to $x/D=30$, but not at $x/D=38$. The schemes thus disagree within the layer next to the wall, where less turbulent transport goes together with more conduction and a hotter wall. The split does not say which of these causes the others, where the difference in wall temperature originates, or which scheme is right.
+The averages show how differently the two schemes carry the heat next to the wall. At five sections and four distances from the wall the heat flux towards the axis was split, in shares of the wall heat flux, into the parts carried by the turbulent fluctuations, by the mean radial flow and by conduction (Appendix~\ref{sec:threed}). Without gravity on the main grid, at $x/D=30$ and $0.02R$ from the wall, turbulence carries \tThreeFluxMTurLim\% of the wall heat flux with the limited scheme and \tThreeFluxMTurCen\% with central differences, and conduction \tThreeFluxMConLim\ and \tThreeFluxMConCen\%. The turbulent share is lower with the limited scheme in every run at all of these positions, which lie between $x/D=5$ and 38 and between 0.01 and $0.05R$ from the wall. On the finer grid the two shares are \tThreeFluxFTurLim\ and \tThreeFluxFTurCen\%, and the difference between the schemes is smaller than on the main grid at \tThreeFluxSmaller\ of the \tThreeFluxAll\ positions. In upward flow at 8.57~MPa the turbulent share at $0.02R$ is also lower with the limited scheme up to $x/D=30$, but not at $x/D=38$. The schemes thus disagree within the layer next to the wall, where less turbulent transport goes together with more conduction and a hotter wall. The split does not say which of these causes the others, where the difference in wall temperature originates, or which scheme is right.
 
 \emph{Three checks of the method.} Three general faults could make a heated wall too hot: turbulent heat transfer that is too weak in itself, a small error that adds up over the many time steps, and an outlet that is too close. All were tested (Appendix~\ref{sec:threed}). With constant properties the heat transfer of the limited scheme is \tThreeNuOverNem\ to \tThreeNuOverGn\% stronger than the references, not weaker. A time step about three times smaller changes the wall temperature by less than 0.5~K RMS on the coarser grid, and a pipe of 30 instead of 40 diameters by \tThreeLenRms~K RMS in the failed case. Within the limits of these tests none of the three explains the hot wall.
 
-\emph{What the heated simulations establish.} The peak appears in every simulation of upward flow, at both pressures, with all three schemes, and on every grid that was tried; it appears in none without gravity. The wall temperature itself is not validated. With the limited scheme it meets the criteria in upward flow at 8.57~MPa and, only just, without gravity at 8~MPa, and fails in the other two cases. Central differences do not do better overall: without gravity at 8~MPa they fail where the limited scheme passes. Since the first of these also depends on the scheme, its agreement may be partly fortuitous. At the last points of the references the wall with the limited scheme is hotter than in every reference without gravity, and at 8~MPa with gravity as well. The limited scheme and MP5 differ by little compared with this excess. On the main grid central differences remove most of it, or more than all of it, but at the price of fluid that is too cold, and in both cases that were repeated on a finer grid part of the excess returns there. In the DNS case the schemes differ by up to \tThreeGapBaseNo~K without gravity and \tThreeGapBaseUp~K with it. On a finer grid the average difference without gravity is halved, but both walls become hotter. None of these numbers is a bound on the error, which remains unknown.
+\emph{What the heated simulations establish.} The peak appears in every simulation of upward flow, at both pressures, with all three schemes, and on every grid that was tried; it appears in the mean of no case without gravity. The wall temperature itself is not validated. With the limited scheme it meets the main-grid criteria in upward flow at 8.57~MPa and, only just, without gravity at 8~MPa, and fails in the other two cases. Central differences do not do better overall: without gravity at 8~MPa they fail where the limited scheme passes. Since the first of these also depends on the scheme, its agreement may be partly fortuitous. At the last points of the references the wall with the limited scheme is hotter than in every reference without gravity, and at 8~MPa with gravity as well. The limited scheme and MP5 differ by little compared with this excess. On the main grid central differences remove most of it, or more than all of it, but at the price of fluid that is too cold, and in both cases that were repeated on a finer grid part of the excess returns there. In the DNS case the schemes differ by up to \tThreeGapBaseNo~K without gravity and \tThreeGapBaseUp~K with it. On a finer grid the average difference without gravity is halved, but both walls become hotter. None of these numbers is a bound on the error, which remains unknown.
 The references are not a firm basis either. For a more strongly heated upward flow He compares three codes~\cite{he21}, and their wall temperatures near $x/D=30$ spread over about 30~K, with He's between the other two.
 
+\emph{An adaptive grid, in progress.} The test with the split grid suggests that the enthalpy needs finer cells than the flow, but not everywhere. A grid that adapts to the flow is therefore being developed; it is not part of the released code, and no result of this paper uses it. In its intended form, each quantity that limits the resolution (the velocity, the enthalpy, the slope of the density with the enthalpy, the wall layers and the regions where the limiter would act) will require its own cell size in each direction, and the smallest requirement will be used: any one of them can refine a region, and a region is coarsened only where all of them allow it. So far only a simpler prototype has been tested, which marks cells on a fixed fine grid and replaces the enthalpy of the unmarked ones by a coarser representation. Three faults remain. Indicators computed from the coarse field alone mark about half of the cells, more than were marked using the fine field for a similar share of the estimated error, so that little would be saved. Coarsening has to keep mass and heat, and a first version, which preserved the mean enthalpy of each coarsened region, did not, because the density depends on the enthalpy. A second version fits the enthalpy in each coarsened region so that mass and heat are kept; the accepted fits keep both to rounding, but in more than a third of the attempted cells the fit failed to converge or violated the imposed bounds. These tests covered one or two time steps of a stored field; the prototype has not been run as an adaptive simulation.
+
 \section{Discussion}\label{sec:scope}
-The results answer the two questions of this paper in different ways. What a calculation needs is comparatively clear from these runs. Besides real-fluid properties and buoyancy, the onset and the size of the calculated peak depend strongly on how the near-wall turbulence responds to the local shear stress. A transport model has this response by construction. A mixing length damped on the wall stress lacks it, and shows no deterioration up to 40~kW/m$^2$; the same mixing length damped on the local stress does.
+The results answer the two questions of this paper in different ways. What a calculation needs is comparatively clear from these runs. Besides real-fluid properties and buoyancy, the onset and the size of the calculated peak depend strongly on whether the near-wall turbulence responds to the local shear stress or only to that at the wall. A transport model has this response by construction. A mixing length damped on the wall stress lacks it, and shows no deterioration up to 40~kW/m$^2$; the same mixing length damped on the local stress does.
 The direct simulation adds that the peak of the DNS case also appears in a calculation with real-fluid properties and buoyancy but without a closure. This holds for every combination of pressure, numerical scheme and grid that was simulated. It does not show which response of a closure is the right one, and its wall temperature is not validated.
 Whether the result can be trusted is a separate matter, and for every closure tried the answer is no. The onset, the position and the height of the peaks change with choices that the models leave open, and no closure predicts the peaks of all three cases.
 
@@ -375,7 +405,7 @@ The conclusions hold within limits. They concern upward flow in smooth, uniforml
 The data were read from figures, the unheated length of the experiment of Kim \emph{et al.}\ is not documented in the source used, and its measurement uncertainty is not given there. An error of a few kelvin, or of a few diameters in position, therefore cannot be excluded on the experimental side; the disagreements discussed here are larger.
 
 \section{Conclusions}\label{sec:end}
-An integral boundary-layer code for airfoils was extended to ducts, to heated flow of CO$_2$ at supercritical pressure and to three dimensions. It was used to find out what a closure needs before it shows heat-transfer deterioration, and how far it can then be trusted.
+An integral boundary-layer code for airfoils, written as a class project, was extended to ducts, to heated flow of CO$_2$ at supercritical pressure and to three dimensions. It was used to find out what a closure needs before it shows heat-transfer deterioration, and how far it can then be trusted.
 
 The airfoil methods can be used in a duct when the outer flow is replaced by the conservation of mass, but only until the wall layers meet. From there on the whole cross-section has to be calculated. With constant properties a mixing length then gives the friction and the centreline velocity within 2\% of DNS for $Re_b\ge1.7\times10^4$.
 
@@ -385,7 +415,9 @@ The convection of turbulence that a transport equation adds is not the essential
 Buoyancy lowers the stress in the buffer layer relative to the stress at the wall. In these runs a closure that responds to that reduction deteriorates at a lower heat flux and more strongly. Without the response only a small peak was found, at 50~kW/m$^2$.
 
 The peaks are not predicted. Their height, their position and the heat flux at which they first appear depend on the turbulent Prandtl number and on the density correction, and no closure reproduces the peaks of the main experiment, the DNS and the second experiment.
-Closures for this flow should therefore be judged on several cases together, including one that does not deteriorate, and on the turbulence itself as well as the wall temperature. A direct simulation can supply this, and a first step was made here at a Reynolds number of 5234. Without any closure it shows the peak with gravity and none without it. Its wall temperature depends on the scheme for the advection of the enthalpy, by up to \tThreeGapBaseUp~K with gravity and \tThreeGapBaseNo~K without between limited and central differences, though by at most \tThreeGapMpBaseUp~K between two limited schemes, and in upward flow at 8~MPa its peak with the limited scheme is about \tThreeEightExcess~K hotter and further downstream than in two published simulations. Central differences remove most of this excess but cool part of the fluid below the inlet temperature. Without gravity at 8~MPa they fail against the two references that the limited scheme meets. On a finer grid the two schemes approach each other. The average difference falls from \tThreeMeanGapBase\ to \tThreeFineGap~K in the DNS case without gravity, and that of the peaks from \tThreeEightCenLower\ to \tThreeEightFineGap~K in upward flow at 8~MPa. They do so mainly because central differences give a hotter wall on the finer grid in both cases, by \tThreeFineMean~K on average and \tThreeEightFineCenUp~K at the peak. Their wall is then hotter than He's, and their peak higher than in all three published simulations at 8~MPa. On the coarser grid most of the difference between the schemes remains when the cold fluid is prevented, and little of it when the enthalpy is given a grid of its own, finer than that of the flow. Agreement with a published simulation on one grid is therefore no proof of accuracy. Before the simulation can serve as a reference for closures, a wall temperature has to be shown that depends neither on the grid nor on the scheme, and its turbulence has to be compared with independent data. A finer grid for the enthalpy alone may be a cheaper way towards the first of these. For the experiments, simulations at Reynolds numbers near $3\times10^4$ are still missing.
+Closures for this flow should therefore be judged on several cases together, including one that does not deteriorate, and on the turbulence itself as well as the wall temperature.
+
+A direct simulation can supply such data, and a first step was made here at a Reynolds number of 5234. Without any closure it shows the peak with gravity and none without it. In upward flow the velocity maximum moves away from the axis from $x/D=\tThreeProfOff$ on, and at $x/D=20$, next to the peak of the wall temperature, the magnitude of the turbulent shear stress is nowhere more than about \tThreeProfShearTw\% of its maximum without gravity: the suppression of turbulent momentum transport that a closure has to represent. The wall temperature, however, depends on the scheme for the advection of the enthalpy, by up to \tThreeGapBaseUp~K with gravity and \tThreeGapBaseNo~K without between limited and central differences, and on the grid. On a finer grid the two schemes approach each other, mainly because central differences give a hotter wall, and both walls are then hotter than He\'s without gravity. Agreement with a published simulation on one grid is therefore no proof of accuracy. Before the simulation can serve as a reference for closures, a wall temperature has to be shown that depends neither on the grid nor on the scheme, and its turbulence has to be compared with independent data. A finer grid for the enthalpy alone may be a cheaper way towards the first of these. A grid that adapts to the flow, and would place such cells only where they are needed, is being developed, but it does not yet keep mass and heat without refusing many cells (Sec.~\ref{sec:dnsnum}). For the experiments, simulations at Reynolds numbers near $3\times10^4$ are still missing.
 
 \section*{Code availability}
-All parts of the code listed in Table~\ref{tab:programs}, the case inputs, the checks and the scripts that produce every number and figure of this paper are available at \codeurl. The direct simulations are too long to be repeated by these scripts; their averages are stored with the code, together with the commands that start them.
+All parts of the code listed in Table~\ref{tab:programs}, the case inputs, the checks and the scripts that produce every number and figure of this paper are available at \codeurl. The direct simulations are too long to be repeated by these scripts; their averages are stored with the code, together with the commands that start them. The instantaneous fields of Figs.~\ref{fig:wallmap} and~\ref{fig:vortices} are too large to be stored; the scripts that draw them from a checkpoint are included.

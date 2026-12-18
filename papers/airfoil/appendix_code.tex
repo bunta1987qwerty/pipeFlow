@@ -1,4 +1,0 @@
-The program below is complete in one file. It contains the course methods (Thwaites, Cebeci--Smith and Abu-Ghannam \& Shaw transition, transition after laminar separation, Head with Ludwieg--Tillmann, the $H_{12}=2$ criterion, Squire--Young drag), all thicknesses and shape factors, the two bubble treatments of the second attempt, the outer flow and interaction of the third, and the checks against exact solutions.
-Build it with \texttt{g++ -std=c++17 -O2 -o ibl\_airfoil ibl\_airfoil.cpp}. For example, \texttt{ibl\_airfoil naca2412\_upper.csv naca2412\_lower.csv 2200000 -{}-trip 0.05} gives the first attempt for the NACA 2412, and \texttt{ibl\_airfoil -{}-shape naca2412\_shape.csv 2200000 -{}-cl 1.33 -{}-trip 0.05} the third.
-The attached \texttt{airfoil\_code.zip} contains it with all inputs and a script that runs all calculations of this paper made with it.
-\lstinputlisting[language=C++]{listings/ibl_airfoil.cpp}

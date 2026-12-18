@@ -1,5 +1,7 @@
 # pipeFlow
 
+Work in progress (December 2026): the three-dimensional simulations in particular are preliminary.
+
 One code for viscous flow on airfoils and in pipes: two-dimensional boundary layers, ducts, heated pipes of supercritical
 CO2 with turbulence models, and the same pipe in three dimensions without one. C++17, with the cases, checks and scripts
 behind two papers:
@@ -53,6 +55,8 @@ A run with a station that did not converge ends with exit status 2.
 
     scripts/rebuild_all.sh                                  # all cases, checks, figures and the numbers quoted in the text
     python3 scripts/build_papers.py airfoil pipe --pdf      # the two papers (needs a LaTeX installation with REVTeX 4.2)
+
+The finished papers are `papers/airfoil/main.pdf` and `papers/pipe/main.pdf`. The package holds the code and the data needed to reproduce the results, but no generated figures or tables: the commands above make them. The three instantaneous pictures of the pipe paper need flow fields too large to store; a rebuilt paper shows a placeholder for them, and `src/pipe3d/viz.py` draws them from a checkpoint of a run (`src/pipe3d/README.md`).
 
 It takes about half an hour on four cores; the rectangular ducts take most of it. Every computed number in the text is a macro written by the `scripts/plot_*.py`
 scripts from the results. XFOIL (set `XFOIL=/path/to/xfoil`) and SU2 are needed only to regenerate the reference

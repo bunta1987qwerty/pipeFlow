@@ -79,7 +79,7 @@ lines = [r"\newcommand{\literaturetable}{\begin{table}[H]\centering\small",
  row(r"Channel $L_{hy}^+$", macros["sThrChanL"], f"{lv[('L_hy_plus','plates','Bodoia')]:.3f}", r"Bodoia \& Osterle, boundary-layer", r"\cite{citeseer}"),
  row(r"Channel $f_{app}Re$", f"{min(fc):+.1f}\\% to {max(fc):+.1f}\\%", r"Shah, $K(\infty)=0.674$", "correlation", r"\cite{ghiaasiaan}"),
  row(r"Annulus $R_i/R_o=0.5$, $fRe$", "23.814", "23.813", "exact", r"\cite{shah71} Table 34"),
- row(r"Integral method: $x^+$ at fully developed $U_c$, pipe / channel", f"{macros['sThrPipeIntL']} / {macros['sThrChanIntL']}",
+ row(r"Integral method: $x^+$ of the last station before fully developed $U_c$, pipe / channel", f"{macros['sThrPipeIntL']} / {macros['sThrChanIntL']}",
      f"{lv[('L_hy_plus','tube','McComas')]:.4f} / {lv[('L_hy_plus','plates','McComas')]:.5f}", "McComas, inviscid core", r"\cite{shah71} Table 34") + r"\bottomrule",
  r"\end{tabular}}\end{table}}"]
 (root / "report_final" / "stage3_literature.tex").write_text("\n".join(lines) + "\n")

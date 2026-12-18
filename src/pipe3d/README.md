@@ -75,6 +75,10 @@ the exact entrance solution: Nusselt number within 0.3% for z/D > 1, friction wi
 
 `near_wall_flux.py TABLE.csv RESULT.csv NAME=OUT ...` gives the same split next to the hot wall for several runs, checked against the balance from the wall inward.
 
+`mean_profiles.py RESULT.csv CASE=OUT1,OUT2,... ` gives mean radial profiles of velocity, temperature and turbulent shear stress at a few sections, averaged over the copies of a case.
+
+`viz_extract.py OUT.ckpt B LENGTH FIELD.npz` takes the instantaneous velocity and temperature from a checkpoint, and `viz.py DIR NAME=FIELD.npz ...` draws slices, sections, maps next to the wall and vortices (the last needs pyvista). The instantaneous pictures of the pipe-flow paper were drawn this way from the final fields of one limited run of each case on the main grid (B = 2, LENGTH = 80); the fields themselves are too large to be stored here.
+
 `budget.py OUT` gives the budget of turbulent kinetic energy in the unheated pipe and compares it with the published one (turbulent transport is the remainder, not measured separately).
 
 ## Known limits

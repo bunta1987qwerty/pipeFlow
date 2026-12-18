@@ -7,6 +7,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 root = Path(__file__).resolve().parents[1]; C = root / "cases/pipe3d"; OUT = root / "papers/pipe"; INK, REF, V = "#222222", "#8c8c8c", {}
+(OUT / "figures").mkdir(parents=True, exist_ok=True)
 plt.rcParams.update({"font.size": 8.5, "axes.labelsize": 8.5, "xtick.labelsize": 8, "ytick.labelsize": 8, "legend.fontsize": 8, "axes.titlesize": 8.5, "axes.edgecolor": "#777777", "axes.grid": True, "grid.color": "#e2e2e2", "grid.linewidth": 0.5,
                      "axes.spines.top": False, "axes.spines.right": False, "legend.frameon": False, "savefig.bbox": "tight", "savefig.pad_inches": 0.02, "mathtext.fontset": "cm", "legend.handlelength": 2.6})
 def load(p):
@@ -149,4 +150,26 @@ for g, t in (("main", "M"), ("fine", "F")):
 V.update(tThreeFluxRes=f"{100 * worst:.1f}", tThreeFluxSmaller=f"{sum(df[k] < dm[k] for k in dm)}", tThreeFluxAll=f"{len(dm)}")
 assert all(W[f"B_{g}_central", z, y][:, 0].min() > W[f"B_{g}_limited", z, y][:, 0].max() for g in ("main", "fine") for z in Zs for y in Ys), "text: lower with the limited scheme in every run"
 assert all(W["A_main_central", z, .02][:, 0].min() > W["A_main_limited", z, .02][:, 0].max() for z in Zs[:-1]) and W["A_main_central", 38, .02][:, 0].mean() < W["A_main_limited", 38, .02][:, 0].mean(), "text: upward flow, up to 30 diameters"
+# mean radial profiles at five sections, four copies each (mean_profiles.py)
+P = {}
+for q in csv.DictReader(l for l in open(C / "mean_profiles.csv") if l[0] != "#"): P.setdefault((q["case"], float(q["x_over_d"])), []).append([float(q[k]) for k in ("r_over_R", "ux", "T", "shear", "shear_min", "shear_max")])
+P = {k: np.array(v).T for k, v in P.items()}; Xs = sorted({k[1] for k in P}); cols = ["#c6dbef", "#6baed6", "#2171b5", "#08519c", "#08306b"]
+fig, ax = plt.subplots(2, 2, figsize=(6.5, 4.4), sharex=True)
+for j, (c, lab) in enumerate((("A", "upward flow"), ("B", "no gravity"))):
+    for x, col in zip(Xs, cols):
+        r, u, T, sh, lo, hi = P[c, x]; ax[0, j].plot(r, u, color=col, lw=1.4, label=f"$x/D={x:g}$"); ax[1, j].plot(r, 1e3 * sh, color=col, lw=1.4); ax[1, j].fill_between(r, 1e3 * lo, 1e3 * hi, color=col, alpha=.18, lw=0)
+    ax[0, j].set_title(f"({'ab'[j]}) {lab}: mean velocity", loc="left"); ax[1, j].set_title(f"({'cd'[j]}) {lab}: turbulent shear stress", loc="left"); ax[1, j].axhline(0, color=REF, lw=.6); ax[1, j].set_xlabel("$r/R$")
+ax[0, 0].set_ylabel(r"$\bar u_x/U_b$"); ax[1, 0].set_ylabel(r"$10^3\,\overline{\rho u_r'' u_x''}/(\rho_{in}U_b^2)$"); ax[0, 0].legend(loc="lower left", ncol=1); ax[0, 0].set_xlim(0, 1)
+for a in ax[0]: a.set_ylim(0, 1.6)
+lo_, hi_ = min(ax[1, 0].get_ylim()[0], ax[1, 1].get_ylim()[0]), max(ax[1, 0].get_ylim()[1], ax[1, 1].get_ylim()[1])
+for a in ax[1]: a.set_ylim(lo_, hi_)
+fig.tight_layout(); fig.savefig(OUT / "figures/direct_profiles.pdf"); plt.close(fig)
+off = [x for x in Xs if P["A", x][1].argmax() > 0]; peak = lambda c, x: P[c, x][3].max()
+V.update(tThreeProfOff=f"{off[0]:g}", tThreeProfShearTw=f"{100 * np.abs(P['A', 20][3]).max() / peak('B', 20):.0f}", tThreeProfShearB=f"{100 * peak('B', 38) / peak('B', 2):.0f}", tThreeProfUmax=f"{P['A', 38][0][P['A', 38][1].argmax()]:.2f}")
+assert off == [x for x in Xs if x >= 20] and all(P["B", x][1].argmax() == 0 for x in Xs), "text: velocity maximum off the axis from x/D=20 in upward flow only"
+assert all(P["A", x][3][P["A", x][0] > .9].max() > 2 * P["A", 20][3][P["A", 20][0] > .9].max() for x in (30, 38)), "text: the positive maximum next to the wall grows downstream"
+assert P["A", 20][3][P["A", 20][0] > .9].max() > 0 and P["A", 20][3].min() < 0, "text: at x/D=20 already slightly negative inside and positive next to the wall"
+assert P["A", 30][3].min() < 0 and all(P["B", x][3].min() > -1e-5 for x in Xs), "text: shear stress negative over part of the radius in upward flow only"
+# mass flux of the direct simulation, which is given the Reynolds number of He's case instead of the mass flux
+tb = load(root / "cases/sco2/independent/co2_8p57MPa.csv"); mu_in = np.interp(301.15, tb["T"], tb["mu"]); V["tThreeGDiff"] = f"{100 * (5234 * mu_in / 2e-3 / 167 - 1):.1f}"
 (OUT / "pipe3d_values.tex").write_text("".join(f"\\newcommand{{\\{k}}}{{\\ensuremath{{{v}}}}}\n" for k, v in sorted(V.items()))); print("\n".join(f"{k}={v}" for k, v in sorted(V.items())))

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Packs the code, the inputs and the two papers into pipeFlow_code.zip, and checks that the archive alone reproduces the numbers in the papers.
+# Packs the code, the inputs, the stored data needed to reproduce the results and the two finished papers into pipeFlow_code.zip, and checks that the archive alone reproduces the numbers in the papers.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 out="${1:-$PWD/pipeFlow_code.zip}"
@@ -18,11 +18,10 @@ zip -q -r "$out" README.md CMakeLists.txt src papers scripts/build_papers.py cas
     scripts/stage4_dns_nusselt.py scripts/make_sco2_thermo_data.py scripts/stage4_transport_friction.py scripts/stage4_deterioration.py verification/fd_pipe_rans.py \
     verification/fd_pipe_rough.py verification/graetz.py verification/check_cli.py verification/check_laminar.py \
     verification/check_falkner_skan.py verification/check_blasius_profile.py verification/blasius_profile.csv LICENSE \
-    results/final/naca_upper_cs_2200000.csv results/final/naca_upper_cs_2200000.csv.turbulent.csv \
-    results/final/naca_lower_cs_2200000.csv results/final/naca_lower_cs_2200000.csv.turbulent.csv \
-    results/final/eqh_cs_3200000.csv results/final/eqh_cs_3200000.csv.turbulent.csv \
-    results/final/eqh_ags_3200000.csv results/final/eqh_ags_3200000.csv.turbulent.csv \
-    -x '*/__pycache__/*' '*.aux' '*.log' '*.out' '*Notes.bib' 'standalone/out/*' standalone/ibl_airfoil
+    -x '*/__pycache__/*' '*.aux' '*.log' '*.out' '*Notes.bib' 'standalone/out/*' standalone/ibl_airfoil \
+       'papers/*/figures/*' 'papers/*/main.tex' 'papers/*/listings/*' 'papers/airfoil/key_values.tex' 'papers/airfoil/stage2_values.tex' \
+       'papers/airfoil/appendix_code.tex' 'papers/airfoil/appendix_tables.tex' 'papers/pipe/*_values.tex' 'papers/pipe/table_*.tex' 'papers/pipe/stage*_*.tex'
+# Outputs are left out: figures, generated tables and values, results. The two finished papers (papers/*/main.pdf) stay in.
 # Self-check: the archive alone must build and reproduce the cases.
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 unzip -q "$out" -d "$tmp"
